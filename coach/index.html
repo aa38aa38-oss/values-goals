@@ -1800,8 +1800,8 @@
 
   // ---------- gym background ----------
   // 健身房依等級改裝：Lv1 木頭館 → Lv6 都會館 → Lv11 黃金殿堂（背景只有空房間，擺設靠自己拿）
-  // 背景依時間自動切換：白天 05–13、下午 13–19、晚上 19–05（三張配置相同，只有光影不同）
-  const gymPeriod = (h = new Date().getHours()) => (h >= 5 && h < 13 ? 'day' : h >= 13 && h < 19 ? 'noon' : 'night');
+  // 背景依時間自動切換：白天 05–15、下午 15–19、晚上 19–05（三張配置相同，只有光影不同）
+  const gymPeriod = (h = new Date().getHours()) => (h >= 5 && h < 15 ? 'day' : h >= 15 && h < 19 ? 'noon' : 'night');
   const PERIOD_NAME = { day: '☀️ 白天', noon: '🌇 下午', night: '🌙 晚上' };
   const DECOR_AR = { plant: 300 / 231, mats: 173 / 300, trophies: 297 / 252, barbell: 285 / 280, neon: 255 / 230, cooler: 300 / 146, statue: 299 / 207, bunting: 200 / 300, belt: 178 / 278,
     kb: 208 / 300, rack: 232 / 300, tread: 289 / 300, bag: 300 / 98, ball: 300 / 299, clock: 300 / 296, poster: 300 / 217, mirror: 300 / 188, rug: 135 / 300,
@@ -5440,7 +5440,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.11.28-1';
+  const APP_VERSION = '2026.12.01-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
