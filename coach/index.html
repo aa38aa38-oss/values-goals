@@ -285,6 +285,9 @@
   .overlay { position: fixed; inset: 0; z-index: 44; display: none; align-items: flex-end; justify-content: center; background: rgba(40,25,15,.5); }
   .overlay.show { display: flex; }
   .overlay .ov-box { background: var(--bg); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); animation: up .25s ease-out; }
+  /* 小遊戲佔滿整個手機畫面 */
+  #games { background: var(--bg); align-items: stretch; }
+  #games .ov-box { max-height: none; height: 100%; border-radius: 0; padding-top: calc(12px + env(safe-area-inset-top)); animation: none; }
   .ov-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .ov-head h2 { margin: 0; font-size: 1.15rem; }
   .ov-head button { border: none; background: var(--card); box-shadow: var(--shadow); border-radius: 50%; width: 36px; height: 36px; }
@@ -378,6 +381,8 @@
   @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   .ab-slots { display: flex; gap: 8px; justify-content: center; margin: 2px 0 10px; }
   .ab-slots span { width: 48px; height: 56px; border: 2.5px solid var(--ink); border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 900; }
+  .ab-slots span.sel { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 3px rgba(232, 80, 91, .25); }
+  .ab-keys button.used { opacity: .4; }
   .ab-slots.win span { background: var(--ok-soft); border-color: var(--ok); }
   .ab-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; }
   .ab-keys button { height: 46px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-size: 1.25rem; font-weight: 800; color: var(--ink); }
@@ -3848,36 +3853,41 @@
   function abStart() {
     const d = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
     for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
-    mg = { k: 'ab', ans: d.slice(0, 4).join(''), cur: '', hist: [], done: false };
+    mg = { k: 'ab', ans: d.slice(0, 4).join(''), cur: ['', '', '', ''], pos: 0, hist: [], done: false };
     $('mg-title').textContent = '🔢 猜數字 幾A幾B';
     mgCoach('standby'); mgSay('我想好 4 個不重複的數字了！猜猜看！');
     abRender();
   }
   function abRender() {
     if (!mg || mg.k !== 'ab') return;
-    const slots = [0, 1, 2, 3].map(i => `<span>${mg.cur[i] !== undefined ? mg.cur[i] : ''}</span>`).join('');
+    const slots = [0, 1, 2, 3].map(i => `<span class="${i === mg.pos ? 'sel' : ''}" onclick="App.abKey('pos${i}')">${mg.cur[i]}</span>`).join('');
+    const full = mg.cur.every(x => x);
     const hist = mg.hist.slice().reverse().map((h, i) => `<div><span class="n">#${mg.hist.length - i}</span><b>${h.g}</b><span class="r">${h.a}A${h.b}B</span></div>`).join('');
-    const keys = '1234567890'.split('').map(n => `<button ${mg.cur.includes(n) || mg.done ? 'disabled' : ''} onclick="App.abKey('${n}')">${n}</button>`).join('');
+    const keys = '1234567890'.split('').map(n => `<button class="${mg.cur.includes(n) ? 'used' : ''}" onclick="App.abKey('${n}')">${n}</button>`).join('');
     $('mg-body').innerHTML = mg.done
       ? `<div class="ab-slots win">${mg.ans.split('').map(n => `<span>${n}</span>`).join('')}</div>
          <div class="ab-hist">${hist}</div>
          <button class="btn" onclick="App.gameStart('ab')">🔁 再玩一次</button><button class="btn ghost" onclick="App.openGames()">◀ 換遊戲</button>`
       : `<div class="ab-slots">${slots}</div>
-         <div class="ab-keys">${keys}<button onclick="App.abKey('del')">⌫</button><button class="go" ${mg.cur.length === 4 ? '' : 'disabled'} onclick="App.abKey('go')">猜！</button></div>
-         <div class="ab-hist">${hist || '<p class="muted" style="text-align:center;margin:4px 0">A＝數字對、位置也對；B＝數字對、位置不對</p>'}</div>
+         <div class="ab-keys">${keys}<button onclick="App.abKey('del')">⌫</button><button class="go" ${full ? '' : 'disabled'} onclick="App.abKey('go')">猜！</button></div>
+         <div class="ab-hist">${hist || '<p class="muted" style="text-align:center;margin:4px 0">點格子可以先填那一格；A＝數字對、位置也對；B＝數字對、位置不對</p>'}</div>
          <button class="btn ghost" onclick="App.abKey('give')">🏳️ 放棄，看答案</button>`;
   }
   function abKey(k) {
     if (!mg || mg.k !== 'ab' || mg.done) return;
-    if (k === 'del') mg.cur = mg.cur.slice(0, -1);
+    if (k.startsWith('pos')) mg.pos = +k.slice(3);
+    else if (k === 'del') {
+      if (!mg.cur[mg.pos]) { const prev = [1, 2, 3].map(d => (mg.pos - d + 4) % 4).find(i => mg.cur[i]); if (prev !== undefined) mg.pos = prev; } // 這格空的就像退格鍵，刪前一格
+      mg.cur[mg.pos] = '';
+    }
     else if (k === 'give') {
       if (!confirm('確定要放棄嗎？')) return;
       mg.done = true; mgCoach('cheer'); mgSay(`呀哈！答案是 ${mg.ans}！下次再挑戰吧！`);
     } else if (k === 'go') {
-      if (mg.cur.length !== 4) return;
-      const g = mg.cur; let a = 0, b = 0;
+      if (!mg.cur.every(x => x)) return;
+      const g = mg.cur.join(''); let a = 0, b = 0;
       g.split('').forEach((n, i) => { if (mg.ans[i] === n) a++; else if (mg.ans.includes(n)) b++; });
-      mg.hist.push({ g, a, b }); mg.cur = '';
+      mg.hist.push({ g, a, b }); mg.cur = ['', '', '', '']; mg.pos = 0;
       if (a === 4) {
         mg.done = true; mgCoach('cry');
         mgSay(`被你猜中了！答案就是 ${mg.ans}，共猜了 ${mg.hist.length} 次！${gameAward('ab')}`);
@@ -3886,7 +3896,12 @@
         mgCoach(a + b >= 3 ? 'inspect' : 'standby');
         mgSay(a + b === 0 ? `${g} → 0A0B！這 4 個數字都沒有喔！` : `${g} → ${a}A${b}B！${a >= 2 ? '很接近了！' : '繼續猜！'}`);
       }
-    } else if (mg.cur.length < 4 && !mg.cur.includes(k)) mg.cur += k;
+    } else if (/^\d$/.test(k)) {
+      const old = mg.cur.indexOf(k); if (old >= 0) mg.cur[old] = ''; // 同一個數字只能用一次：換到這格
+      mg.cur[mg.pos] = k;
+      const next = [1, 2, 3].map(d => (mg.pos + d) % 4).find(i => !mg.cur[i]);
+      if (next !== undefined) mg.pos = next;
+    }
     abRender();
   }
   // ---------- 🎯 時機打擊 ----------
@@ -5500,7 +5515,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.02-1';
+  const APP_VERSION = '2026.12.02-3';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
