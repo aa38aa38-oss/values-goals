@@ -383,6 +383,16 @@
   .ab-slots span { width: 48px; height: 56px; border: 2.5px solid var(--ink); border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 900; }
   .ab-slots span.sel { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 3px rgba(232, 80, 91, .25); }
   .ab-keys button.used { opacity: .4; }
+  .ab-slots.win span { animation: abPop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+  .ab-slots.win span:nth-child(2) { animation-delay: .08s; } .ab-slots.win span:nth-child(3) { animation-delay: .16s; } .ab-slots.win span:nth-child(4) { animation-delay: .24s; }
+  @keyframes abPop { 0% { transform: scale(.4) rotate(-12deg); } 60% { transform: scale(1.25) rotate(6deg); } 100% { transform: none; } }
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+  .confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: cfFall linear forwards; }
+  .confetti b { position: absolute; top: 50%; left: 50%; font-size: 4.5rem; animation: cfBoom .7s ease-out forwards; }
+  .confetti .cf-ban { position: absolute; top: 60%; left: 50%; transform: translate(-50%, -50%); background: var(--gold); color: #fff; font-size: 1.6rem; font-weight: 900; padding: 10px 22px; border-radius: 99px; border: 3px solid #fff; box-shadow: 0 6px 18px rgba(0,0,0,.2); white-space: nowrap; animation: cfBan 2.6s ease-out forwards; }
+  @keyframes cfFall { to { transform: translate(var(--dx), 110vh) rotate(var(--r)); } }
+  @keyframes cfBoom { 0% { transform: translate(-50%, -50%) scale(.2); opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity: 0; } }
+  @keyframes cfBan { 0% { transform: translate(-50%, -50%) scale(0); } 15% { transform: translate(-50%, -50%) scale(1.2); } 25%, 80% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
   .ab-slots.win span { background: var(--ok-soft); border-color: var(--ok); }
   .ab-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; }
   .ab-keys button { height: 46px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-size: 1.25rem; font-weight: 800; color: var(--ink); }
@@ -3873,6 +3883,17 @@
          <div class="ab-hist">${hist || '<p class="muted" style="text-align:center;margin:4px 0">點格子可以先填那一格；A＝數字對、位置也對；B＝數字對、位置不對</p>'}</div>
          <button class="btn ghost" onclick="App.abKey('give')">🏳️ 放棄，看答案</button>`;
   }
+  function celebrate(text) {
+    const box = document.createElement('div'); box.className = 'confetti';
+    const cols = ['#e8505b', '#f5913a', '#f7c632', '#5fb562', '#4a8fd6', '#8b5bd6', '#ff7ad9'];
+    let h = '';
+    for (let i = 0; i < 70; i++) h += `<i style="left:${Math.random() * 100}%;background:${pick(cols)};--dx:${Math.round(Math.random() * 160 - 80)}px;--r:${Math.round(Math.random() * 900 - 450)}deg;animation-duration:${(1.6 + Math.random() * 1.6).toFixed(2)}s;animation-delay:${(Math.random() * .6).toFixed(2)}s;${Math.random() < .3 ? 'border-radius:50%;width:10px;height:10px;' : ''}"></i>`;
+    ['🎉', '✨', '🎊', '⭐', '💪', '🏆'].forEach((e, i) => { const a = i / 6 * Math.PI * 2; h += `<b style="--dx:${Math.round(Math.cos(a) * 140)}px;--dy:${Math.round(Math.sin(a) * 140)}px">${e}</b>`; });
+    box.innerHTML = h + `<div class="cf-ban">${esc(text)}</div>`;
+    document.body.appendChild(box);
+    try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (e) {}
+    setTimeout(() => box.remove(), 3800);
+  }
   function abKey(k) {
     if (!mg || mg.k !== 'ab' || mg.done) return;
     if (k.startsWith('pos')) mg.pos = +k.slice(3);
@@ -3892,6 +3913,7 @@
         mg.done = true; mgCoach('cry');
         mgSay(`被你猜中了！答案就是 ${mg.ans}，共猜了 ${mg.hist.length} 次！${gameAward('ab')}`);
         monAct('win', 2600);
+        setTimeout(() => celebrate(`🎉 猜中了！${mg && mg.hist ? mg.hist.length : ''} 次過關`), 120);
       } else {
         mgCoach(a + b >= 3 ? 'inspect' : 'standby');
         mgSay(a + b === 0 ? `${g} → 0A0B！這 4 個數字都沒有喔！` : `${g} → ${a}A${b}B！${a >= 2 ? '很接近了！' : '繼續猜！'}`);
@@ -5515,7 +5537,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.02-3';
+  const APP_VERSION = '2026.12.02-4';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
