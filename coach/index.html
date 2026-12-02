@@ -285,6 +285,9 @@
   .overlay { position: fixed; inset: 0; z-index: 44; display: none; align-items: flex-end; justify-content: center; background: rgba(40,25,15,.5); }
   .overlay.show { display: flex; }
   .overlay .ov-box { background: var(--bg); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); animation: up .25s ease-out; }
+  /* 小遊戲佔滿整個手機畫面 */
+  #games { background: var(--bg); align-items: stretch; }
+  #games .ov-box { max-height: none; height: 100%; border-radius: 0; padding-top: calc(12px + env(safe-area-inset-top)); animation: none; }
   .ov-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .ov-head h2 { margin: 0; font-size: 1.15rem; }
   .ov-head button { border: none; background: var(--card); box-shadow: var(--shadow); border-radius: 50%; width: 36px; height: 36px; }
@@ -5512,7 +5515,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.02-2';
+  const APP_VERSION = '2026.12.02-3';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
