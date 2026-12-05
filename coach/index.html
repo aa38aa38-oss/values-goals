@@ -440,6 +440,10 @@
   .qa-btns button.yes { border-color: var(--ok); background: var(--ok-soft); font-weight: 700; }
   .qa-btns button.ai { border-color: #4a6fd6; background: #e8eefc; }
   .qa-btns.done { opacity: .45; pointer-events: none; }
+  .fd-scale { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+  .fd-scale::-webkit-scrollbar { display: none; }
+  .fd-scale button { flex: none; border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 11px; font: inherit; font-size: .85rem; font-weight: 700; color: var(--ink); }
+  .fd-scale button.sel { border-color: var(--primary); background: var(--primary); color: #fff; }
   .chat-input { display: flex; gap: 8px; }
   .chat-input textarea { min-height: 44px; height: 44px; flex: 1; }
   .chat-input .btn { width: auto; padding: 0 16px; margin: 0; }
@@ -757,6 +761,8 @@
           <div><label class="f">🧈 脂肪 g</label><input type="number" inputmode="decimal" step="0.1" id="fd-fat"></div>
           <div><label class="f">🍚 碳水化合物 g</label><input type="number" inputmode="decimal" step="0.1" id="fd-carb"></div>
         </div>
+        <label class="f">⚖️ 份量比例（四個數字一起乘）</label>
+        <div class="fd-scale" id="fd-scale"></div>
         <div class="row">
           <div><label class="f">🕒 用餐時間</label><input type="text" id="fd-time" placeholder="12:30" inputmode="numeric"></div>
           <div><label class="f">📍 餐別</label>
@@ -2686,6 +2692,18 @@
     $('fd-snack').checked = !!r.isSnack; $('fd-details').textContent = r.details || '';
     if (!$('fd-time').value) $('fd-time').value = curDate === today() ? nowTime() : '12:00';
     $('fd-slot').value = 'auto';
+    fdScaleReset();
+  }
+  // ---------- ⚖️ 份量比例：四個數字一起乘，永遠以「原本的數字」為準，不會越乘越多 ----------
+  const FD_SCALE = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0];
+  const FD_FIELDS = ['fd-kcal', 'fd-pro', 'fd-fat', 'fd-carb'];
+  let fdBase = null, fdFactor = 1;
+  document.addEventListener('input', e => { if (FD_FIELDS.includes(e.target.id)) fdScaleReset(); });
+  function fdScaleReset() {
+    fdBase = FD_FIELDS.map(id => num($(id).value)); fdFactor = 1; fdScaleRender();
+  }
+  function fdScaleRender() {
+    $('fd-scale').innerHTML = FD_SCALE.map(f => `<button type="button" class="${f === fdFactor ? 'sel' : ''}" onclick="App.fdScale(${f})">${f === 1 ? '原本' : '×' + f.toFixed(1)}</button>`).join('');
   }
   function setFoodStatus(t) { $('food-status').textContent = t || ''; }
   let foodBusy = false;
@@ -5164,6 +5182,13 @@
       renderH26Box(curDate);
       setTimeout(() => $('food-draft').scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
     },
+    fdScale(f) {
+      if (!fdBase || fdBase.every(v => v === null)) { toast('先填熱量或蛋白質再調比例'); return; }
+      fdFactor = f;
+      FD_FIELDS.forEach((id, i) => { const b = fdBase[i]; if (b !== null) $(id).value = i === 0 ? Math.round(b * f) : Math.round(b * f * 10) / 10; });
+      fdScaleRender();
+      const sel = $('fd-scale').querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+    },
     foodCancel() { if (foodEditId) { foodEditId = null; $('fd-confirm').textContent = '✅ 加入紀錄'; renderH26Box(curDate); } $('food-draft').classList.remove('show'); $('food-stage').classList.remove('show'); foodImgs = []; $('fd-note').value = ''; $('fd-reanalyze').style.display = 'none'; setFoodStatus(''); },
     foodConfirm() {
       const name = $('fd-name').value.trim();
@@ -5537,7 +5562,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.02-4';
+  const APP_VERSION = '2026.12.05-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
