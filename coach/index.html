@@ -518,6 +518,10 @@
   #exp-gain .big { font-size: 3rem; font-weight: 900; color: #fff; background: linear-gradient(135deg, #8b5bd6, #f2b134); padding: 6px 22px; border-radius: 99px; box-shadow: 0 6px 24px rgba(139, 91, 214, .45); white-space: nowrap; }
   #exp-gain .why { margin-top: 8px; font-size: .9rem; font-weight: 700; color: var(--ink); background: rgba(255, 255, 255, .95); border-radius: 12px; padding: 6px 12px; box-shadow: var(--shadow); }
   #exp-gain .stars { font-size: 1.6rem; }
+  #exp-gain .disc { margin: 10px auto 0; display: inline-flex; align-items: baseline; gap: 8px; font-size: 1.35rem; font-weight: 900; color: #fff; background: linear-gradient(135deg, #2f9e6a, #3fbf8a); border: 3px solid #fff; padding: 6px 18px; border-radius: 99px; box-shadow: 0 6px 18px rgba(47, 158, 106, .45); white-space: nowrap; }
+  #exp-gain .disc b { font-size: 2rem; }
+  #exp-gain .disc small { font-size: .85rem; font-weight: 800; opacity: .95; }
+  #exp-gain .disc.down { background: linear-gradient(135deg, #c0392b, #e8505b); box-shadow: 0 6px 18px rgba(232, 80, 91, .45); }
   @keyframes expIn { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.5); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 22% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
   .exp-pulse { animation: expPulse .9s ease-out 2; }
   @keyframes expPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(242, 177, 52, 0); } 40% { box-shadow: 0 0 0 6px rgba(242, 177, 52, .55); } }
@@ -612,6 +616,8 @@
   .date-nav button { border: none; background: var(--card); box-shadow: var(--shadow); border-radius: 12px; padding: 7px 12px; font: inherit; font-size: .85rem; color: var(--ink); }
   .date-nav b { font-size: .95rem; }
   #sheet .ex-date-nav, #sheet .ex-past-note { display: none; }
+  #food-sheet-home .ex-date-nav, #food-sheet-home .ex-past-note, #food-sheet-home .sheet-health { display: none; }
+  .food-sheet-title { font-size: 1.05rem; margin: 18px 2px 8px; }
   .ex-date-pick { position: relative; font-size: .95rem; padding: 4px 8px; border-radius: 10px; background: #fff6e8; }
   .ex-date-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
   .ex-past-note { display: none; margin: -4px 0 10px; padding: 6px 10px; border-radius: 10px; background: #fff1c9; color: #8a5a00; font-size: .85rem; font-weight: 700; }
@@ -798,7 +804,8 @@
       <div class="food-status" id="health-status2"></div>
       <div class="breakdown" id="health-sum" style="margin-top:6px"></div>
     </div>
-    <button class="btn secondary" onclick="App.switchTab('today')">🏋️ 去健身房找教練（運動、體重回報）</button>
+    <h2 class="food-sheet-title">📋 喝水・運動・減脂數據登記</h2>
+    <div id="food-sheet-home"></div>
   </section>
 
   <section class="view" id="view-today">
@@ -1124,7 +1131,8 @@
 
     <div id="sheet-food-slot"></div>
 
-    <div class="card">
+    <div id="sheet-rest">
+    <div class="card sheet-health">
       <h2>⌚ 匯入 iPhone 健康／Garmin</h2>
       <div class="btn-row">
         <button type="button" class="btn" onclick="App.runShortcut()">⌚ 執行捷徑</button>
@@ -1209,6 +1217,7 @@
       <textarea id="note" placeholder="今天的感覺、嘴饞的時刻、做得好的地方…"></textarea>
       <button type="button" class="btn card-save" onclick="App.saveDay()">📮 交給教練</button>
     </div>
+    </div>
   </div></div>
 </div>
 
@@ -1247,7 +1256,7 @@
   <button data-tab="settings" onclick="App.switchTab('settings')"><span class="ic">⚙️</span>設定</button>
 </nav>
 <div class="toast" id="toast"></div>
-<div id="exp-gain"><div class="stars">✨⭐✨</div><div class="big" id="eg-big">+0 EXP</div><div class="why" id="eg-why"></div></div>
+<div id="exp-gain"><div class="stars">✨⭐✨</div><div class="big" id="eg-big">+0 EXP</div><div class="disc" id="eg-disc" style="display:none"></div><div class="why" id="eg-why"></div></div>
 <div class="overlay" id="games" onclick="if(event.target===this)App.closeGames()"><div class="ov-box">
   <div class="ov-head"><h2 id="mg-title">🎮 和教練玩</h2><button onclick="App.closeGames()" aria-label="關閉">✕</button></div>
   <div class="mg-coach" id="mg-coach"></div>
@@ -2173,8 +2182,16 @@
     busy = false; scheduleWander(5000);
   }
 
+  // 登記櫃台的「喝水・運動・減脂」平常放在飲食頁下方；運動卡在運動頁時放回運動頁
+  function sheetRestHome() {
+    if ($('sheet').classList.contains('show')) return;
+    $('food-sheet-home').appendChild($('sheet-rest'));
+    if ($('view-exercise').classList.contains('active')) $('ex-home').after($('ex-card'));
+    else $('sheet-ex-slot').appendChild($('ex-card'));
+  }
   function openSheet() {
     $('sheet-food-slot').appendChild($('food-card'));
+    $('sheet-food-slot').after($('sheet-rest'));
     $('sheet-ex-slot').appendChild($('ex-card'));
     curDate = today(); fillForm();
     $('sheet-coach').innerHTML = coachMarkup('inspect');
@@ -2951,17 +2968,24 @@
     const labels = (C.perDay[t] ? C.perDay[t].items : []).filter(([, p]) => p > 0).map(([l]) => l);
     const prev = typeof S.lastScore === 'number' ? S.lastScore : null;
     const prevLabels = S.lastItemsDate === t ? (S.lastItems || []) : [];
-    if (prev !== null && C.score > prev) {
+    const disc = dailyScore(t), prevDisc = S.lastItemsDate === t && typeof S.lastDisc === 'number' ? S.lastDisc : null;
+    const discUp = prevDisc !== null && disc !== prevDisc ? [prevDisc, disc] : null;
+    if ((prev !== null && C.score > prev) || (discUp && disc > prevDisc)) {
       const fresh = labels.filter(l => !prevLabels.includes(l));
-      showExpGain(C.score - prev, fresh);
+      showExpGain(prev !== null ? Math.max(0, C.score - prev) : 0, fresh, discUp);
     }
+    if (S.lastDisc !== disc) { S.lastDisc = disc; persist(); }
     if (prev !== C.score || S.lastItemsDate !== t || (S.lastItems || []).join() !== labels.join()) {
       S.lastScore = C.score; S.lastItems = labels; S.lastItemsDate = t; persist();
     }
   }
-  function showExpGain(n, why) {
+  function showExpGain(n, why, disc) {
     const el = $('exp-gain');
-    $('eg-big').textContent = `+${n} EXP`;
+    $('eg-big').textContent = n > 0 ? `+${n} EXP` : '紀律分提升！';
+    const d = disc ? disc[1] - disc[0] : 0;
+    $('eg-disc').innerHTML = disc && d ? `📊 今日紀律分 <b>${d > 0 ? '+' : ''}${d}</b><small>${disc[0]} → ${disc[1]} 分</small>` : '';
+    $('eg-disc').style.display = disc && d ? '' : 'none';
+    $('eg-disc').className = 'disc' + (d < 0 ? ' down' : '');
     $('eg-why').textContent = why.length ? why.slice(0, 3).join('、') + (why.length > 3 ? '…' : '') : '經驗值提升！';
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     const bar = $('exp-bar').parentElement; bar.classList.remove('exp-pulse'); void bar.offsetWidth; bar.classList.add('exp-pulse');
@@ -3707,10 +3731,10 @@
     }
     const cur = rows.filter(r => r.cur && !r.skip), sum = cur.reduce((a, r) => a + r.sc, 0);
     const avg = cur.length ? Math.round(sum / cur.length) : 0;
-    const stg = STAGE_LABEL[monStage(m.form)];
+    const stg = STAGE_LABEL[monStage(m.form)], first = cur.length ? cur[cur.length - 1].d : null;
     return `<div class="card"><h2>📊 ${esc(m.nick || monName())} 的分數紀錄</h2>
       <p class="muted" style="margin:0 0 6px;font-size:.82rem">只列出牠上場、有算分的日子（換下來休息的日子不算）。<b>紀律分</b>（0～100）決定進化型態；<b>怪獸 EXP</b> 是那天加給牠的經驗值。</p>
-      ${m.form === '0-egg' ? '' : `<div class="si-note" style="margin-bottom:8px">目前「${stg}」從 ${nice(m.stageStart)} 開始，共 <b>${cur.length}</b> 天：<br>紀律分加總 <b>${sum}</b> ÷ ${cur.length || 1} 天 ＝ 平均 <b>${avg}</b> 分 → ${cur.length ? TIER_LABEL[tierOf(avg)] : '還沒有紀錄'}（80↑菁英、50↑普通）</div>`}
+      ${m.form === '0-egg' ? '' : `<div class="si-note" style="margin-bottom:8px">目前「${stg}」${first && first !== m.stageStart ? `${nice(m.stageStart)} 進化；那天不是牠上場或沒算分，所以從牠第一次上場的 <b>${nice(first)}</b> 開始算` : `從 ${nice(m.stageStart)} 開始`}，共 <b>${cur.length}</b> 天：<br>紀律分加總 <b>${sum}</b> ÷ ${cur.length || 1} 天 ＝ 平均 <b>${avg}</b> 分 → ${cur.length ? TIER_LABEL[tierOf(avg)] : '還沒有紀錄'}（80↑菁英、50↑普通）</div>`}
       <div class="mon-log"><div class="mon-log-h"><span>日期</span><span>紀律分</span><span>怪獸 EXP</span></div>
         ${rows.length ? rows.map(r => r.skip ? `<div class="skip"><span>${nice(r.d)}</span><span>今天還沒記錄</span><span>—</span></div>`
           : `<div class="${r.cur ? 'cur' : ''}"><span>${nice(r.d)}${r.cur ? '' : ' <small>（前一階段）</small>'}</span><span><b style="color:${r.sc >= 80 ? '#3fa86b' : r.sc >= 50 ? '#c98a10' : '#e8505b'}">${r.sc}</b></span><span>+${r.pts}</span></div>`).join('') : '<p class="muted">還沒有紀錄</p>'}
@@ -4720,8 +4744,8 @@
       if (tab === 'today') { refreshStats(); renderPlayer(); sceneMood(); scheduleNewClear(); }
       else if (paintOn) { paintBack = false; App.paintMode(false); }
       if (tab !== 'today' && decorEdit) { decorEdit = false; decorSel = null; $('gym').classList.remove('editing'); $('decor-btn').textContent = '🪑 擺設'; $('tap-hint').textContent = '點地板，讓怪獸走過去'; renderGymBG(); renderDecorPanel(); }
-      if (tab === 'food') { fillForm(); }
-      if (tab === 'exercise') { fillForm(); renderExWeek(); }
+      if (tab === 'food') { sheetRestHome(); fillForm(); }
+      if (tab === 'exercise') { sheetRestHome(); fillForm(); renderExWeek(); }
       if (tab === 'money') { renderMoney(); renderSheetLinks(); }
       if (tab === 'food') renderSheetLinks();
     },
@@ -4739,9 +4763,10 @@
     },
     closeSheet(silent) {
       $('food-home').after($('food-card'));
-      $('ex-home').after($('ex-card'));
-      if (!$('sheet').classList.contains('show')) return;
+      const was = $('sheet').classList.contains('show');
       $('sheet').classList.remove('show');
+      sheetRestHome();
+      if (!was) return;
       document.body.style.overflow = '';
       if (!silent && !busy) sceneMood();
     },
@@ -5562,7 +5587,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.05-1';
+  const APP_VERSION = '2026.12.06-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
@@ -5593,7 +5618,7 @@
   ['m-b', 'm-l', 'm-d', 'm-s', 'kcal', 'ex-type', 'ex-min', 'steps', 'weight', 'fat', 'waist', 'sleep'].forEach(id => $(id).addEventListener('input', updateHints));
   $('no-sugar').addEventListener('change', updateHints);
   place('player', pos.player); place('coach', pos.coach);
-  $('ex-home').after($('ex-card'));
+  sheetRestHome();
   importFromURL();
   S.room = 'gym'; // 只保留健身房
   applyRoom();
