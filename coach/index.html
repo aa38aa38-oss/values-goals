@@ -575,6 +575,14 @@
   .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .meal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .stepper { display: flex; align-items: center; gap: 10px; }
+  .bottles { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+  .bottles .bottle { width: 38px; border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; color: var(--muted); }
+  .bottles .bottle svg { width: 30px; height: 60px; transition: transform .15s; }
+  .bottles .bottle.full svg { transform: scale(1.05); }
+  .bottles .bottle.extra svg { opacity: .55; }
+  .bottles .bottle.full.extra svg { opacity: 1; }
+  .bottles .bottle small { font-size: .7rem; line-height: 1.1; }
+  .water-sum { display: block; font-size: 1.05rem; margin: 2px 0 4px; color: #2f7fd6; }
   .stepper button { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--primary-soft); color: var(--primary); font-size: 1.3rem; font-weight: 700; }
   .stepper b { font-size: 1.3rem; min-width: 70px; text-align: center; }
   .check { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #fffdf9; border: 1.5px solid var(--line); margin-top: 8px; font-size: .92rem; }
@@ -959,7 +967,10 @@
       </div>
       <div class="row">
         <div><label class="f">每日運動目標（分鐘）</label><input type="number" inputmode="numeric" id="g-ex"></div>
-        <div><label class="f">每日喝水目標（杯）</label><input type="number" inputmode="numeric" id="g-water"></div>
+      </div>
+      <div class="row">
+        <div><label class="f">💧 每日喝水目標（瓶）</label><input type="number" inputmode="numeric" id="g-water"></div>
+        <div><label class="f">💧 一瓶幾 cc</label><input type="number" inputmode="numeric" id="g-bottle" placeholder="例：600"></div>
       </div>
       <div class="row">
         <div><label class="f">每週運動天數目標</label><input type="number" inputmode="numeric" id="g-week"></div>
@@ -1156,12 +1167,9 @@
       <label class="f">總熱量（大卡，選填）</label>
       <input type="number" inputmode="numeric" id="kcal" placeholder="例：1600">
       </details>
-      <label class="f">喝水（杯，每杯約 250ml）</label>
-      <div class="stepper">
-        <button type="button" onclick="App.water(-1)">−</button>
-        <b id="water-val">0 杯</b>
-        <button type="button" onclick="App.water(1)">＋</button>
-      </div>
+      <label class="f">喝水（點水瓶，喝幾瓶就點到第幾瓶）</label>
+      <div class="bottles" id="water-bottles"></div>
+      <b id="water-val" class="water-sum">0 瓶</b>
       <div class="goal-hint" id="hint-water"></div>
       <label class="check"><input type="checkbox" id="no-sugar"> 今天沒吃零食（甜食、含糖飲料都算）🍰🥤❌</label>
       <button type="button" class="btn card-save" onclick="App.saveDay()">📮 交給教練</button>
@@ -1345,7 +1353,7 @@
       </div>
       <div class="row">
         <div><label class="f">每日運動（分鐘）</label><input type="number" inputmode="numeric" id="ob-ex" value="30"></div>
-        <div><label class="f">每日喝水（杯）</label><input type="number" inputmode="numeric" id="ob-water" value="8"></div>
+        <div><label class="f">每日喝水（瓶）</label><input type="number" inputmode="numeric" id="ob-water" value="8"></div>
       </div>
       <label class="f">每週運動天數</label>
       <input type="number" inputmode="numeric" id="ob-week" value="4">
@@ -1468,7 +1476,7 @@
     if (hasBody(r)) items.push(['記錄減脂數據', 10]);
     if (n === 3) items.push(['三項全記獎勵', 25]);
     if (g.exMin && (num(r.exMin) || 0) >= g.exMin && r.exType !== 'rest') items.push([`達成運動 ${g.exMin} 分鐘`, 20]);
-    if (g.water && r.water >= g.water) items.push([`達成喝水 ${g.water} 杯`, 20]);
+    if (g.water && r.water >= g.water) items.push([`達成喝水 ${g.water} 瓶`, 20]);
     { const st = num(r.steps) || 0, ak = num(r.activeKcal) || 0;
       if (g.stepsHigh && st >= g.stepsHigh) items.push([`運動表現：步數 ${st}（非常高）`, 40]);
       else if (g.steps && st >= g.steps) items.push([`運動表現：步數 ${st}（達標）`, 20]);
@@ -2101,7 +2109,7 @@
       $('ex-past-note').classList.toggle('show', curDate !== today());
     }
     $('m-b').value = r.meals.b; $('m-l').value = r.meals.l; $('m-d').value = r.meals.d; $('m-s').value = r.meals.s;
-    $('water-val').dataset.v = r.water; $('water-val').textContent = r.water + ' 杯';
+    $('water-val').dataset.v = r.water; $('water-val').textContent = waterText(r.water); $('water-bottles').innerHTML = bottlesHTML(r.water, 'App.waterTap');
     $('no-sugar').checked = !!r.noSugar; $('kcal').value = r.kcal;
     $('ex-type').value = r.exType === 'rest' ? 'rest' : ''; $('ex-min').value = ''; renderExList(curDate); $('steps').value = r.steps;
     $('weight').value = r.weight; $('fat').value = r.fat; $('waist').value = r.waist; $('note').value = r.note;
@@ -2130,7 +2138,7 @@
     const chip = (id, on) => { const c = $(id); c.textContent = on ? '已記錄 ✓' : '未記錄'; c.classList.toggle('on', on); };
     chip('chip-diet', hasDiet(Object.assign(r, { _food: foodOf(curDate) }))); chip('chip-ex', hasEx(r)); chip('chip-body', hasBody(r));
     const hw = $('hint-water');
-    hw.textContent = g.water ? (r.water >= g.water ? `✓ 達成喝水目標 ${g.water} 杯（+20）` : `目標 ${g.water} 杯，還差 ${g.water - r.water} 杯`) : '';
+    hw.textContent = g.water ? (r.water >= g.water ? `✓ 達成喝水目標 ${g.water} 瓶（+20）` : `目標 ${g.water} 瓶，還差 ${g.water - r.water} 瓶`) : '';
     hw.classList.toggle('hit', !!g.water && r.water >= g.water);
     const he = $('hint-ex'), m = num(r.exMin) || 0;
     he.textContent = r.exType === 'rest' ? '休息日也算有記錄，好好恢復！' : g.exMin ? (m >= g.exMin ? `✓ 達成運動目標 ${g.exMin} 分鐘（+20）` : `目標 ${g.exMin} 分鐘，還差 ${g.exMin - m} 分鐘`) : '';
@@ -2225,7 +2233,7 @@
     const days = Object.keys(S.records).filter(d => loggedCount(rec(d)) > 0).sort().reverse();
     $('hist-list').innerHTML = days.length ? days.map(d => {
       const r = rec(d), p = C.perDay[d] ? C.perDay[d].pts : '—';
-      const sub = [r.exType && r.exType !== 'rest' ? `${r.exType} ${r.exMin || 0} 分` : r.exType === 'rest' ? '休息日' : '', num(r.weight) !== null ? `${r.weight} kg` : '', r.water ? `水 ${r.water} 杯` : ''].filter(Boolean).join(' · ');
+      const sub = [r.exType && r.exType !== 'rest' ? `${r.exType} ${r.exMin || 0} 分` : r.exType === 'rest' ? '休息日' : '', num(r.weight) !== null ? `${r.weight} kg` : '', r.water ? `水 ${r.water} 瓶` : ''].filter(Boolean).join(' · ');
       return `<div class="hist-item" onclick="App.goto('${d}')"><div class="hist-top"><span>${nice(d)}</span><span class="${p >= 0 ? 'plus' : 'minus'}">${p} 分</span></div>
         <div class="dots"><i class="${hasDiet(r) ? 'on' : ''}">飲食</i><i class="${hasEx(r) ? 'on' : ''}">運動</i><i class="${hasBody(r) ? 'on' : ''}">數據</i></div>
         <div class="hist-sub">${esc(sub)}</div></div>`;
@@ -2399,7 +2407,7 @@
     const name = S.settings.coachName || '教練';
     const lines = [
       ['08:00', `${name}：起床量體重！早餐吃什麼要回報喔！`],
-      ['12:30', `${name}：午餐記錄了沒？水喝幾杯了？`],
+      ['12:30', `${name}：午餐記錄了沒？水喝幾瓶了？`],
       ['21:00', `${name}：今天運動了嗎？還沒記錄的話紀律棒伺候！`],
     ];
     $('notify-lines').innerHTML = lines.map(([t, l], i) => `<div class="copy-line"><b style="font-size:.8rem">${t}</b><code id="nl-${i}">${esc(l)}</code><button onclick="App.copy('nl-${i}')">複製</button></div>`).join('')
@@ -2409,7 +2417,7 @@
   // ---------- 手機提醒（行事曆 .ics） ----------
   const prDefault = () => [
     { on: true, time: '08:00', text: '起床量體重，早餐要回報喔！' },
-    { on: true, time: '12:30', text: '午餐記錄了沒？水喝幾杯了？' },
+    { on: true, time: '12:30', text: '午餐記錄了沒？水喝幾瓶了？' },
     { on: true, time: (S.settings.nightAsk && S.settings.nightAsk.time) || '21:00', text: '今天運動了嗎？還沒登記快來找我！' },
   ];
   const prList = () => (S.settings.phoneRemind = S.settings.phoneRemind || prDefault());
@@ -2441,7 +2449,7 @@
   function fillSettings() {
     const g = S.settings.goals;
     $('g-start').value = g.startWeight; $('g-target').value = g.targetWeight;
-    $('g-ex').value = g.exMin; $('g-water').value = g.water; $('g-week').value = g.weeklyExDays;
+    $('g-ex').value = g.exMin; $('g-water').value = g.water; $('g-bottle').value = g.bottleCC || 250; $('g-week').value = g.weeklyExDays;
     $('g-kmin').value = g.kcalMin ?? ''; $('g-kmax').value = g.kcalMax ?? ''; $('g-pro').value = g.protein ?? ''; $('g-fat').value = g.fatG ?? ''; $('g-carb').value = g.carbs ?? '';
     { const na = S.settings.nightAsk || { on: true, time: '21:00' }; $('night-on').checked = na.on !== false; $('night-time').value = na.time || '21:00'; $('night-time-wrap').classList.toggle('off', na.on === false); }
     $('g-steps').value = g.steps ?? ''; $('g-steps-hi').value = g.stepsHigh ?? ''; $('g-act').value = g.active ?? ''; $('g-act-hi').value = g.activeHigh ?? ''; $('g-sleep').value = g.sleep ?? '';
@@ -3306,7 +3314,7 @@
     C = compute();
     const g = S.settings.goals, t = today();
     const lines = [
-      `學員：${S.avatar.name || '學員'}；目標：起始體重 ${g.startWeight || '未填'} kg → 目標體重 ${g.targetWeight || '未填'} kg；每日運動 ${g.exMin} 分鐘；每日喝水 ${g.water} 杯；每週運動 ${g.weeklyExDays} 天`,
+      `學員：${S.avatar.name || '學員'}；目標：起始體重 ${g.startWeight || '未填'} kg → 目標體重 ${g.targetWeight || '未填'} kg；每日運動 ${g.exMin} 分鐘；每日喝水 ${g.water} 瓶（每瓶 ${bottleCC()} cc）；每週運動 ${g.weeklyExDays} 天`,
       `飲食目標：每日 ${g.kcalMin}～${g.kcalMax} kcal，蛋白質 ${g.protein} g`,
       `遊戲狀態：總分 ${C.score}，等級 Lv.${C.level}（${C.title}），連續紀錄 ${C.streak} 天，教練耐心值 ${C.patience}/100`,
       '近 7 天紀錄：',
@@ -3316,7 +3324,7 @@
       if (!loggedCount(r)) { lines.push(`- ${d}：沒有紀錄`); continue; }
       let meals = ['b', 'l', 'd', 's'].map((k, j) => r.meals[k] ? ['早', '午', '晚', '點心'][j] + ':' + r.meals[k] : '').filter(Boolean).join('、');
       if (r._food) meals = `共 ${r._food.kcal} kcal、蛋白質 ${r._food.protein} g、脂肪 ${r._food.fat} g、碳水 ${r._food.carbs} g：` + r._food.items.map(x => `${x.slot || x.col}${x.snack ? '(零食)' : ''} ${x.name} ${x.kcal}kcal/蛋${x.protein}脂${x.fat || 0}碳${x.carbs || 0}g`).join('；') + (meals ? '；另記：' + meals : '');
-      lines.push(`- ${d}：飲食[${meals || '未記'}]，水 ${r.water} 杯${noSnack(r) ? '，沒吃零食' : r.snackAns === 'yes' ? '，有吃零食' : ''}${r.kcal ? '，' + r.kcal + ' 大卡' : ''}；運動[${r.exType === 'rest' ? '休息日' : (r.exType || '未記') + ' ' + (r.exMin || 0) + ' 分鐘'}${r.steps ? '，' + r.steps + ' 步' : ''}]；體重 ${r.weight || '未記'}${r.fat ? '，體脂 ' + r.fat + '%' : ''}${r.waist ? '，腰圍 ' + r.waist : ''}${r.activeKcal ? '；活動消耗 ' + r.activeKcal + ' kcal' : ''}${r.sleep ? '；睡眠 ' + r.sleep + ' 小時' : ''}${r.restHR ? '；靜止心率 ' + r.restHR : ''}${r.floors ? '；爬 ' + r.floors + ' 樓' : ''}${r.note ? '；心得：' + r.note : ''}`);
+      lines.push(`- ${d}：飲食[${meals || '未記'}]，水 ${r.water} 瓶（${r.water * bottleCC()} cc）${noSnack(r) ? '，沒吃零食' : r.snackAns === 'yes' ? '，有吃零食' : ''}${r.kcal ? '，' + r.kcal + ' 大卡' : ''}；運動[${r.exType === 'rest' ? '休息日' : (r.exType || '未記') + ' ' + (r.exMin || 0) + ' 分鐘'}${r.steps ? '，' + r.steps + ' 步' : ''}]；體重 ${r.weight || '未記'}${r.fat ? '，體脂 ' + r.fat + '%' : ''}${r.waist ? '，腰圍 ' + r.waist : ''}${r.activeKcal ? '；活動消耗 ' + r.activeKcal + ' kcal' : ''}${r.sleep ? '；睡眠 ' + r.sleep + ' 小時' : ''}${r.restHR ? '；靜止心率 ' + r.restHR : ''}${r.floors ? '；爬 ' + r.floors + ' 樓' : ''}${r.note ? '；心得：' + r.note : ''}`);
     }
     return lines.join('\n');
   }
@@ -3533,7 +3541,7 @@
     const add = (ok, label, p) => out.push([label, p, ok]);
     add(hasDiet(r), '記錄飲食', 20); add(hasEx(r), '記錄運動', 20); add(hasBody(r), '記錄減脂數據（體重／體脂／腰圍）', 15);
     if (g.exMin) add(r.exType !== 'rest' && (num(r.exMin) || 0) >= g.exMin, `運動達 ${g.exMin} 分鐘`, 10);
-    if (g.water) add(r.water >= g.water, `喝水達 ${g.water} 杯（目前 ${r.water || 0}）`, 10);
+    if (g.water) add(r.water >= g.water, `喝水達 ${g.water} 瓶（目前 ${r.water || 0}）`, 10);
     add(noSnack(r), '沒吃零食', 5);
     if (g.steps) add(st >= g.steps, `步數達 ${g.steps}${g.stepsHigh ? `（${g.stepsHigh} 以上 +15）` : ''}`, g.stepsHigh && st >= g.stepsHigh ? 15 : 10);
     if (g.active) add(ak >= g.active, `活動消耗達 ${g.active} kcal${g.activeHigh ? `（${g.activeHigh} 以上 +10）` : ''}`, g.activeHigh && ak >= g.activeHigh ? 10 : 5);
@@ -4521,18 +4529,34 @@
     const cfg = nightCfg(); if (!cfg.on || !S.onboarded) return false;
     const [h, m] = String(cfg.time || '21:00').split(':').map(Number), now = new Date();
     if (now.getHours() * 60 + now.getMinutes() < (h || 0) * 60 + (m || 0)) return false;
-    if (S.nightSnooze && Date.now() - S.nightSnooze < 60 * 60 * 1000) return false;
+    if (S.nightAskedDate === today()) return false; // 一天只自動跳一次
     if ($('night-ov').classList.contains('show') || $('levelup').classList.contains('show')) return false;
     return nightMissing(today()).length > 0;
   }
   let nightDraft = null;
+  // ---------- 💧 水瓶 ----------
+  const bottleCC = () => Math.max(50, parseInt(S.settings.goals.bottleCC, 10) || 250);
+  const waterText = v => { const g = S.settings.goals.water; return `${v}${g ? ' / ' + g : ''} 瓶（${(v * bottleCC()).toLocaleString()} cc）`; };
+  function bottleSVG(full) {
+    return `<svg viewBox="0 0 30 60" aria-hidden="true"><rect x="10" y="1.5" width="10" height="6" rx="1.5" fill="${full ? '#2f7fd6' : '#c9d6e3'}"/>
+      <path d="M9 8 h12 v4 q6 4 6 12 v28 q0 6 -6 6 h-12 q-6 0 -6 -6 v-28 q0 -8 6 -12z" fill="${full ? '#bfe3ff' : '#f4f8fb'}" stroke="${full ? '#2f7fd6' : '#b8c6d3'}" stroke-width="2"/>
+      ${full ? '<path d="M5 26 q5 -3 10 0 t10 0 v26 q0 4 -4 4 h-12 q-4 0 -4 -4z" fill="#4aa3f0"/><path d="M8 30 v18" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".7"/>' : ''}</svg>`;
+  }
+  function bottlesHTML(v, fn) {
+    const g = S.settings.goals.water || 0, n = Math.max(g, v + 1, 4);
+    return Array.from({ length: n }, (_, k) => k + 1).map(i => `<button type="button" class="bottle ${i <= v ? 'full' : ''} ${g && i > g ? 'extra' : ''}" onclick="${fn}(${i})" aria-label="第 ${i} 瓶">${bottleSVG(i <= v)}<small>${i}</small></button>`).join('');
+  }
   function nightRender() {
     const t = today(), r = rec(t), g = S.settings.goals, d = nightDraft;
     const exs = exList(t), exMin = exs.reduce((a, x) => a + (num(x.min) || 0), 0);
     const opts = ['快走', '慢跑', '重訓', '騎車', '游泳', '瑜伽／伸展', '球類', '跳繩', 'HIIT', '爬山', '其他'];
     $('night-body').innerHTML = `<p class="muted" style="margin:0 0 10px">今天還有幾項沒記，花 10 秒填完就能拿分！不想填可以按右上角 ✕。</p>
-      <div class="card" style="margin-bottom:10px"><h2 style="font-size:1rem">💧 今天喝了幾杯水？<small class="muted">（每杯 250ml${g.water ? `，目標 ${g.water} 杯` : ''}）</small></h2>
-        <div class="stepper"><button type="button" onclick="App.nightSet('water',-1)">−</button><b id="nt-water">${d.water} 杯</b><button type="button" onclick="App.nightSet('water',1)">＋</button></div></div>
+      <div class="card" style="margin-bottom:10px"><h2 style="font-size:1rem">⌚ 手錶／健康數據</h2>
+        <div class="btn-row"><button type="button" class="btn" onclick="App.runShortcut()">⌚ 執行捷徑</button><button type="button" class="btn gold" onclick="App.nightPaste()">📋 貼上匯入</button></div>
+        <div class="food-status" id="nt-health"></div>
+        <p class="muted" style="margin:4px 0 0;font-size:.8rem">先按「⌚ 執行捷徑」，跑完點左上角「◀ 返回」回來，再按「📋 貼上匯入」。</p></div>
+      <div class="card" style="margin-bottom:10px"><h2 style="font-size:1rem">💧 今天喝了幾瓶水？<small class="muted">（每瓶 ${bottleCC()} cc${g.water ? `，目標 ${g.water} 瓶` : ''}）</small></h2>
+        <div class="bottles" id="nt-bottles">${bottlesHTML(d.water, 'App.nightWaterTap')}</div><b id="nt-water" class="water-sum">${waterText(d.water)}</b></div>
       <div class="card" style="margin-bottom:10px"><h2 style="font-size:1rem">🍰 今天有吃零食嗎？<small class="muted">（甜食、含糖飲料都算）</small></h2>
         <div class="btn-row"><button type="button" class="btn ${d.snack === 'no' ? '' : 'ghost'}" onclick="App.nightSet('snack','no')"><svg class="ya-ic" viewBox="0 0 40 40"><circle cx="17" cy="21" r="14" fill="#ffd46a" stroke="#3b2a20" stroke-width="2"/><path d="M10 19 q3 -3 6 0 M19 19 q3 -3 6 0" stroke="#3b2a20" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M11 25 q6 7 12 0z" fill="#e8505b" stroke="#3b2a20" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="24" r="2.2" fill="#f6a3a8"/><circle cx="26" cy="24" r="2.2" fill="#f6a3a8"/><g transform="rotate(12 33 22)"><rect x="27" y="4" width="4.5" height="14" rx="2.2" fill="#ffd46a" stroke="#3b2a20" stroke-width="1.6"/><rect x="33" y="5" width="4.5" height="13" rx="2.2" fill="#ffd46a" stroke="#3b2a20" stroke-width="1.6" transform="rotate(14 35 12)"/><rect x="26" y="16" width="12" height="10" rx="4" fill="#ffd46a" stroke="#3b2a20" stroke-width="1.6"/></g></svg> 沒吃</button><button type="button" class="btn ${d.snack === 'yes' ? 'secondary' : 'ghost'}" onclick="App.nightSet('snack','yes')">😋 有吃</button></div></div>
       <div class="card" style="margin-bottom:10px"><h2 style="font-size:1rem">🏃 今天運動多久？${exMin ? `<small class="muted">（已記 ${exMin} 分鐘，可以再加）</small>` : ''}</h2>
@@ -4628,7 +4652,7 @@
     if (g.kcalMax) R.push([`熱量在 ${g.kcalMin || 0}～${g.kcalMax} kcal（晚上 8 點後才結算）`, 20]);
     if (g.protein) R.push([`蛋白質達 ${g.protein} g`, 20]);
     if (g.exMin) R.push([`運動達 ${g.exMin} 分鐘`, 20]);
-    if (g.water) R.push([`喝水達 ${g.water} 杯`, 20]);
+    if (g.water) R.push([`喝水達 ${g.water} 瓶`, 20]);
     R.push(['沒吃零食（甜食、含糖飲料；打勾，且當天飲食紀錄沒有零食）', 20]);
     if (g.steps) R.push([`步數達 ${g.steps}${g.stepsHigh ? `（達 ${g.stepsHigh} 改 +40）` : ''}`, g.stepsHigh ? '20／40' : 20]);
     if (g.active) R.push([`活動消耗達 ${g.active} kcal${g.activeHigh ? `（達 ${g.activeHigh} 改 +30）` : ''}`, g.activeHigh ? '15／30' : 15]);
@@ -4646,7 +4670,7 @@
     if (g.protein && (!f || f.protein < g.protein)) out.push([`蛋白質還差 ${Math.round((g.protein - (f ? f.protein : 0)) * 10) / 10} g`, 20]);
     if (g.kcalMax && !(new Date().getHours() >= 20 && f && f.kcal >= (g.kcalMin || 0) * .8 && f.kcal <= g.kcalMax)) out.push([`熱量控制在 ${g.kcalMin || 0}～${g.kcalMax} kcal（晚上 8 點後結算）`, 20]);
     if (g.exMin && !((num(r.exMin) || 0) >= g.exMin && r.exType !== 'rest')) out.push([`運動還差 ${g.exMin - (num(r.exMin) || 0)} 分鐘`, 20]);
-    if (g.water && r.water < g.water) out.push([`喝水還差 ${g.water - r.water} 杯`, 20]);
+    if (g.water && r.water < g.water) out.push([`喝水還差 ${g.water - r.water} 瓶`, 20]);
     if (!noSnack(r)) out.push([r._food && r._food.items.some(x => x.snack) ? '今天記了零食，「沒吃零食」拿不到了' : '沒吃零食（甜食、含糖飲料；記得打勾）', 20]);
     const st = num(r.steps) || 0, ak = num(r.activeKcal) || 0;
     if (g.steps && st < g.steps) out.push([`步數還差 ${g.steps - st} 步`, 20]); else if (g.stepsHigh && st < g.stepsHigh) out.push([`步數再 ${g.stepsHigh - st} 步到「非常高」`, '再 +20']);
@@ -4782,8 +4806,25 @@
     },
     goto(d) { App.switchTab('today'); openSheet(); curDate = d; fillForm(); },
     water(n) {
-      const el = $('water-val'); const v = Math.max(0, Math.min(30, (parseInt(el.dataset.v || '0', 10) || 0) + n));
-      el.dataset.v = v; el.textContent = v + ' 杯'; updateHints();
+      const el = $('water-val'); App.waterSet((parseInt(el.dataset.v || '0', 10) || 0) + n);
+    },
+    waterSet(v) {
+      v = Math.max(0, Math.min(30, v));
+      const el = $('water-val'); el.dataset.v = v; el.textContent = waterText(v);
+      $('water-bottles').innerHTML = bottlesHTML(v, 'App.waterTap'); updateHints();
+    },
+    waterTap(i) { const cur = parseInt($('water-val').dataset.v || '0', 10) || 0; App.waterSet(i === cur ? i - 1 : i); },
+    nightWaterTap(i) { nightDraft.water = i === nightDraft.water ? i - 1 : i; $('nt-bottles').innerHTML = bottlesHTML(nightDraft.water, 'App.nightWaterTap'); $('nt-water').textContent = waterText(nightDraft.water); },
+    async nightPaste() {
+      let text = '';
+      try { text = await navigator.clipboard.readText(); } catch (e) { text = prompt('貼上捷徑複製的內容（長按 → 貼上）：') || ''; }
+      const got = importHealthText(text, today());
+      S.awaitHealth = 0; persist();
+      const st = $('nt-health');
+      if (!got) { st.textContent = '😵 剪貼簿裡沒有健康數據。請先按「⌚ 執行捷徑」再貼上。'; return; }
+      st.textContent = '✅ 已匯入：' + got.join('、');
+      const r = rec(today()); if (r.weight) $('nt-weight').value = r.weight; if (r.fat) $('nt-fat').value = r.fat;
+      refreshStats(); if (curDate === today()) fillForm();
     },
     saveDay() {
       if (busy) return;
@@ -4900,6 +4941,7 @@
     },
     nightOpen(force) {
       if (!force && !nightShouldAsk()) return;
+      if (!force) { S.nightAskedDate = today(); persist(); }
       const r = rec(today());
       nightDraft = { water: r.water || 0, snack: r.noSugar ? 'no' : r.snackAns === 'yes' ? 'yes' : '', exType: '', exMin: '' };
       if (force) App.switchTab('today');
@@ -4908,7 +4950,7 @@
     },
     nightClose() { $('night-ov').classList.remove('show'); S.nightSnooze = Date.now(); persist(); },
     nightSet(k, v) {
-      if (k === 'water') { nightDraft.water = Math.max(0, Math.min(30, nightDraft.water + v)); $('nt-water').textContent = nightDraft.water + ' 杯'; return; }
+      if (k === 'water') { nightDraft.water = Math.max(0, Math.min(30, nightDraft.water + v)); $('nt-water').textContent = waterText(nightDraft.water); return; }
       nightDraft.exType = $('nt-extype').value; nightDraft.exMin = $('nt-exmin').value;
       nightDraft.snack = v; nightRender();
     },
@@ -5114,6 +5156,10 @@
       g.startWeight = $('g-start').value; g.targetWeight = $('g-target').value;
       g.exMin = Math.max(0, parseInt($('g-ex').value, 10) || 0);
       g.water = Math.max(0, parseInt($('g-water').value, 10) || 0);
+      { const nb = Math.max(50, parseInt($('g-bottle').value, 10) || 250), ob = bottleCC();
+        if (nb !== ob && Object.values(S.records).some(r => r.water > 0) && confirm(`一瓶從 ${ob} cc 改成 ${nb} cc。\n要把以前的喝水紀錄換算成新的瓶數嗎？（例：${ob * 4} cc ＝ ${Math.round(ob * 4 / nb)} 瓶）`))
+          Object.values(S.records).forEach(r => { if (r.water > 0) r.water = Math.round(r.water * ob / nb); });
+        g.bottleCC = nb; }
       g.weeklyExDays = Math.max(0, Math.min(7, parseInt($('g-week').value, 10) || 0));
       g.kcalMin = Math.max(0, parseInt($('g-kmin').value, 10) || 0); g.kcalMax = Math.max(0, parseInt($('g-kmax').value, 10) || 0); g.protein = Math.max(0, parseInt($('g-pro').value, 10) || 0); g.fatG = Math.max(0, parseInt($('g-fat').value, 10) || 0); g.carbs = Math.max(0, parseInt($('g-carb').value, 10) || 0);
       g.steps = Math.max(0, parseInt($('g-steps').value, 10) || 0); g.stepsHigh = Math.max(0, parseInt($('g-steps-hi').value, 10) || 0); g.active = Math.max(0, parseInt($('g-act').value, 10) || 0); g.activeHigh = Math.max(0, parseInt($('g-act-hi').value, 10) || 0); g.sleep = Math.max(0, parseFloat($('g-sleep').value) || 0);
@@ -5587,7 +5633,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.06-1';
+  const APP_VERSION = '2026.12.07-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
