@@ -4813,7 +4813,17 @@
       const el = $('water-val'); el.dataset.v = v; el.textContent = waterText(v);
       $('water-bottles').innerHTML = bottlesHTML(v, 'App.waterTap'); updateHints();
     },
-    waterTap(i) { const cur = parseInt($('water-val').dataset.v || '0', 10) || 0; App.waterSet(i === cur ? i - 1 : i); },
+    waterTap(i) {
+      const cur = parseInt($('water-val').dataset.v || '0', 10) || 0, v = i === cur ? i - 1 : i;
+      App.waterSet(v);
+      setTimeout(() => {
+        if (!confirm(`💧 喝水 ${v} 瓶（${(v * bottleCC()).toLocaleString()} cc），要儲存嗎？`)) return;
+        const d = curDate, r = Object.assign(emptyRec(), S.records[d] || {});
+        r.water = v; r.updatedAt = new Date().toISOString(); S.records[d] = r;
+        persist(); refreshStats(); fillForm(); cloudPush([d]);
+        toast(`💧 已儲存：${d === today() ? '今天' : nice(d)}喝水 ${v} 瓶`);
+      }, 120);
+    },
     nightWaterTap(i) { nightDraft.water = i === nightDraft.water ? i - 1 : i; $('nt-bottles').innerHTML = bottlesHTML(nightDraft.water, 'App.nightWaterTap'); $('nt-water').textContent = waterText(nightDraft.water); },
     async nightPaste() {
       let text = '';
@@ -5633,7 +5643,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.07-1';
+  const APP_VERSION = '2026.12.07-2';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
