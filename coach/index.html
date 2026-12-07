@@ -4816,13 +4816,15 @@
     waterTap(i) {
       const cur = parseInt($('water-val').dataset.v || '0', 10) || 0, v = i === cur ? i - 1 : i;
       App.waterSet(v);
-      setTimeout(() => {
+      clearTimeout(App._wt); // 1 秒內連續點，等停下來才問
+      App._wt = setTimeout(() => {
+        const v = parseInt($('water-val').dataset.v || '0', 10) || 0;
         if (!confirm(`💧 喝水 ${v} 瓶（${(v * bottleCC()).toLocaleString()} cc），要儲存嗎？`)) return;
         const d = curDate, r = Object.assign(emptyRec(), S.records[d] || {});
         r.water = v; r.updatedAt = new Date().toISOString(); S.records[d] = r;
         persist(); refreshStats(); fillForm(); cloudPush([d]);
         toast(`💧 已儲存：${d === today() ? '今天' : nice(d)}喝水 ${v} 瓶`);
-      }, 120);
+      }, 1000);
     },
     nightWaterTap(i) { nightDraft.water = i === nightDraft.water ? i - 1 : i; $('nt-bottles').innerHTML = bottlesHTML(nightDraft.water, 'App.nightWaterTap'); $('nt-water').textContent = waterText(nightDraft.water); },
     async nightPaste() {
@@ -5643,7 +5645,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.07-2';
+  const APP_VERSION = '2026.12.08-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
