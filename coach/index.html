@@ -575,6 +575,9 @@
   .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .meal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .stepper { display: flex; align-items: center; gap: 10px; }
+  .btn .btn-sub { display: block; font-size: .72rem; font-weight: 600; opacity: .8; margin-top: 2px; line-height: 1.35; }
+  .warn-note { font-size: .78rem; color: #b5452c; margin: 2px 0 8px; }
+  .btn.ai-export { background: #4a6fd6; color: #fff; }
   .bottles { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
   .bottles .bottle { width: 38px; border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; color: var(--muted); }
   .bottles .bottle svg { width: 30px; height: 60px; transition: transform .15s; }
@@ -1114,10 +1117,13 @@
     <div class="card">
       <h2>💾 資料備份</h2>
       <p class="muted" id="app-ver"></p>
-      <p class="muted">資料存在這支手機的瀏覽器裡。建議每週匯出一次備份。</p>
-      <button class="btn secondary" onclick="App.exportData()">⬇️ 匯出備份檔</button>
+      <p class="muted">資料存在這支手機的瀏覽器裡。建議每週匯出一次完整備份。</p>
+      <button class="btn secondary" onclick="App.exportData()">⬆️ 匯出完整備份檔<small class="btn-sub">換手機／搬資料用・含 API key、試算表暗號、教練圖、塗鴉</small></button>
+      <p class="muted warn-note">⚠️ 完整備份檔裡有 Gemini API key 和試算表暗號，只能自己保存，<b>不要傳給別人或丟給 AI</b>。</p>
       <input type="file" accept="application/json,.json" id="import-file" style="display:none" onchange="App.importData(this)">
-      <button class="btn secondary" onclick="document.getElementById('import-file').click()">⬆️ 匯入備份檔</button>
+      <button class="btn secondary" onclick="document.getElementById('import-file').click()">⬇️ 匯入完整備份檔<small class="btn-sub">把「完整備份檔」讀回這支手機・會覆蓋目前的資料</small></button>
+      <button class="btn ai-export" onclick="App.exportAI()">🤖 匯出給 AI 分析用<small class="btn-sub">只有飲食、運動、身體數據、記帳與分數・不含 key、暗號、連結、圖片</small></button>
+      <button class="btn ghost" onclick="App.exportAI(true)">📋 複製給 AI 分析用的資料<small class="btn-sub">直接貼到 AI 對話框（近 60 天）</small></button>
       <button class="btn ghost" onclick="App.obStart()">🔄 重新選擇主角與教練</button>
       <button class="btn ghost" onclick="App.resetAll()">🗑️ 清除全部資料</button>
     </div>
@@ -4546,6 +4552,45 @@
     const g = S.settings.goals.water || 0, n = Math.max(g, v + 1, 4);
     return Array.from({ length: n }, (_, k) => k + 1).map(i => `<button type="button" class="bottle ${i <= v ? 'full' : ''} ${g && i > g ? 'extra' : ''}" onclick="${fn}(${i})" aria-label="第 ${i} 瓶">${bottleSVG(i <= v)}<small>${i}</small></button>`).join('');
   }
+  // ---------- 🤖 給 AI 分析用的匯出：只留健康與記帳數據，去掉所有 key／暗號／網址／圖片 ----------
+  const AI_DROP = /key|token|secret|password|passwd|url|link|where|sync|pending|img|image|photo|thumb|^id$|updatedAt/i;
+  function aiClean(o) {
+    if (Array.isArray(o)) return o.map(aiClean);
+    if (o && typeof o === 'object') {
+      const r = {};
+      Object.entries(o).forEach(([k, v]) => {
+        if (AI_DROP.test(k) || k.startsWith('_')) return;
+        if (typeof v === 'string' && (/^data:/.test(v) || /^https?:\/\//.test(v) || /AIza[0-9A-Za-z_-]{20,}/.test(v))) return;
+        if (v === '' || v === null || v === undefined || v === false) return;
+        const c = aiClean(v); if (c && typeof c === 'object' && !Array.isArray(c) && !Object.keys(c).length) return;
+        r[k] = c;
+      });
+      return r;
+    }
+    return o;
+  }
+  function aiExportData(lastDays) {
+    const t = today(), from = lastDays ? addDays(t, -(lastDays - 1)) : '';
+    const dates = new Set([...Object.keys(S.records || {}), ...Object.keys(S.foods || {}), ...Object.keys(S.exercises || {}), ...Object.keys(S.expenses || {})]);
+    const days = [...dates].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= t && d >= from).sort().map(d => {
+      const r = S.records[d] || {}, rec0 = aiClean(Object.assign({}, r, { meals: r.meals }));
+      if (r.water) rec0.waterCC = r.water * bottleCC();
+      const out = { date: d, record: rec0,
+        foods: aiClean((S.foods[d] || []).map(x => ({ time: x.time, slot: SLOT_LABEL[x.slot] || x.slot, name: x.name, kcal: x.kcal, protein: x.protein, fat: x.fat, carbs: x.carbs, snack: x.snack, details: x.details }))),
+        exercises: aiClean((S.exercises && S.exercises[d] || []).map(x => ({ time: x.time, type: x.type, min: x.min }))),
+        expenses: aiClean((S.expenses[d] || []).map(x => ({ time: x.time, cat: x.cat === '媽媽費' ? '費用' : x.cat, name: x.name, amount: x.amount }))),
+        disciplineScore: dailyScore(d), exp: C && C.perDay[d] ? C.perDay[d].pts : 0 };
+      Object.keys(out).forEach(k => { const v = out[k]; if ((Array.isArray(v) && !v.length) || (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)) delete out[k]; });
+      return out;
+    }).filter(x => x.record || x.foods || x.exercises || x.expenses);
+    return {
+      說明: '紀律健身房（減脂紀錄遊戲）匯出的資料，給 AI 分析用。不含任何 API key、暗號、網址或圖片。record：water 喝水瓶數、waterCC 毫升、noSugar 沒吃零食、weight 體重 kg、fat 體脂 %、waist 腰圍 cm、steps 步數、activeKcal 活動消耗、sleep 睡眠小時、restHR 靜止心率、exMin 運動分鐘；foods 每筆飲食（kcal、protein／fat／carbs 公克）；disciplineScore 當天紀律分 0～100；exp 當天經驗值。',
+      exportedAt: t, range: days.length ? `${days[0].date} ～ ${days[days.length - 1].date}` : '',
+      goals: aiClean(Object.assign({}, S.settings.goals, { bottleCC: bottleCC(), startDate: S.settings.startDate })),
+      summary: { totalEXP: C ? C.score : 0, playerLevel: C ? C.level : 1, streakDays: C ? C.streak : 0, monster: S.monster ? `${monName()} Lv.${monLevelOf(S.monster)}` : '' },
+      days,
+    };
+  }
   function nightRender() {
     const t = today(), r = rec(t), g = S.settings.goals, d = nightDraft;
     const exs = exList(t), exMin = exs.reduce((a, x) => a + (num(x.min) || 0), 0);
@@ -5572,6 +5617,19 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `紀律教練備份-${today()}.json`;
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     },
+    async exportAI(copy) {
+      const data = aiExportData(copy ? 60 : 0);
+      const text = JSON.stringify(data, null, copy ? 0 : 1);
+      if (copy) {
+        const msg = '以下是我的減脂紀錄（JSON），請幫我分析飲食、運動、體重趨勢與紀律分，給我具體建議：\n' + text;
+        try { await navigator.clipboard.writeText(msg); toast(`📋 已複製近 60 天資料（${data.days.length} 天），到 AI 對話框貼上`); }
+        catch (e) { toast('複製失敗，請改用「🤖 匯出給 AI 分析用」下載檔案'); }
+        return;
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `紀律教練-AI分析用-${today()}.json`;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      toast(`🤖 已匯出 ${data.days.length} 天資料（不含 key、暗號、圖片）`);
+    },
     importData(input) {
       const f = input.files && input.files[0]; if (!f) return;
       const rd = new FileReader();
@@ -5645,7 +5703,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.08-2';
+  const APP_VERSION = '2026.12.09-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
