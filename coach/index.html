@@ -285,6 +285,9 @@
   .overlay { position: fixed; inset: 0; z-index: 44; display: none; align-items: flex-end; justify-content: center; background: rgba(40,25,15,.5); }
   .overlay.show { display: flex; }
   .overlay .ov-box { background: var(--bg); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); animation: up .25s ease-out; }
+  /* 小遊戲／健身房：長按不要跳出文字選取、放大鏡、拷貝選單 */
+  #games, #games *, #gym, #gym * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #games canvas, #games button { touch-action: none; }
   /* 小遊戲佔滿整個手機畫面 */
   #games { background: var(--bg); align-items: stretch; }
   #games .ov-box { max-height: none; height: 100%; border-radius: 0; padding-top: calc(12px + env(safe-area-inset-top)); animation: none; }
@@ -4188,6 +4191,7 @@
     const bind = (id, d) => { const b = $(id); const on = e => { e.preventDefault(); App.stairsDir(d, true); b.classList.add('on'); }, off = e => { App.stairsDir(d, false); b.classList.remove('on'); };
       b.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, off)); };
     bind('st-l', -1); bind('st-r', 1);
+    ['contextmenu', 'selectstart'].forEach(ev => $('games').addEventListener(ev, e => e.preventDefault()));
     cv.addEventListener('pointerdown', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); const d = e.clientX - r.left < r.width / 2 ? -1 : 1; me.touchDir = d; App.stairsDir(d, true); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => { if (me.touchDir) App.stairsDir(me.touchDir, false); me.touchDir = 0; }));
     if (!stairsStart._key) { stairsStart._key = true;
@@ -5703,7 +5707,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.09-1';
+  const APP_VERSION = '2026.12.09-2';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
