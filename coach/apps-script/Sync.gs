@@ -10,6 +10,9 @@
  *   GEMINI_API_KEY  （健康26 原本就要用）
  */
 
+// 版本號：遊戲會檢查這個數字，太舊就提醒要更新 Sync.gs
+const SYNC_VER = 2;
+
 function doPost(e) {
   let body = {};
   try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return syncJson_({ ok: false, error: 'JSON 格式錯誤' }); }
@@ -17,7 +20,7 @@ function doPost(e) {
   if (!want || body.token !== want) return syncJson_({ ok: false, error: '暗號 APP_TOKEN 不正確' });
   try {
     switch (body.action) {
-      case 'ping': return syncJson_({ ok: true, message: 'pong', hasGemini: true, sheets: true });
+      case 'ping': return syncJson_({ ok: true, message: 'pong', hasGemini: true, sheets: true, v: SYNC_VER });
       case 'syncFood': return syncJson_({ ok: true, results: syncFood_(body.items || []) });
       case 'syncExpense': return syncJson_({ ok: true, results: syncExpense_(body.items || []) });
       case 'locate': return syncJson_({ ok: true, link: locate_(body.kind, body.date) });
@@ -263,7 +266,7 @@ function saveWorkouts_(sessions) {
       }
       done.push(x.date + '|' + x.key);
     });
-    return { done: done, link: sheetLink_(sh, 'A1') };
+    return { done: done, link: sheetLink_(sh, 'A1'), v: SYNC_VER };
   } finally { lock.releaseLock(); }
 }
 
