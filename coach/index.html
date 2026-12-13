@@ -4182,7 +4182,7 @@
   }
   function wkLogHTML() {
     const all = wkAllSessions();
-    if (!all.length) return `<div class="card"><h2>📈 進度與紀錄</h2><div class="wk-empty">還沒有任何紀錄<br><small>完成第一次訓練並儲存之後，你的次數、最佳重量和歷史都會出現在這裡。</small></div></div>`;
+    if (!all.length) return `<div class="card"><h2>📈 進度與紀錄</h2><div class="wk-empty">還沒有任何紀錄<br><small>完成第一次訓練並儲存之後，你的次數、最佳重量和歷史都會出現在這裡。</small></div>${Object.keys(S.wkSync || {}).length ? wkSyncBox() : ''}</div>`;
     const bests = wkBests(), bl = Object.entries(bests).sort((a, b) => b[1].w - a[1].w);
     const mon = mondayOf(today()), wk = all.filter(x => x.date >= mon).length;
     const hist = all.map(({ date, key, s }) => {
@@ -4196,7 +4196,48 @@
       <div class="wk-stats"><div><b>${all.length}</b><small>總訓練次數</small></div><div><b>${wk}</b><small>本週次數</small></div><div><b>${bl.length}</b><small>有最佳紀錄的動作</small></div></div>
       <h3 class="wk-h3">🏆 個人最佳（單組最重）</h3>
       ${bl.length ? bl.map(([n, b]) => `<div class="wk-best-row"><span>${esc(n)}</span><span><b>${b.w} kg</b> <small>${md(b.date)}</small></span></div>`).join('') : '<p class="muted wk-p">勾選完成、有填重量的組才會算進最佳。</p>'}
-      <h3 class="wk-h3">🗂️ 歷史紀錄</h3>${hist}</div>`;
+      <h3 class="wk-h3">🗂️ 歷史紀錄</h3>${hist}${wkSyncBox()}</div>`;
+  }
+  // ---- 同步到「記帳」試算表的「重訓紀錄」分頁（Sync.gs 的 saveWorkouts） ----
+  let wkSyncMsg = '', wkSyncCls = '', wkSyncBusy = false;
+  function wkQueue(date, key) { S.wkSync = S.wkSync || {}; S.wkSync[date + '|' + key] = 1; persist(); }
+  function wkSyncBox() {
+    const pend = Object.keys(S.wkSync || {}).length;
+    const msg = wkSyncMsg || (!cloudOn() ? '還沒設定雲端（設定頁的 Apps Script 網址和暗號），先存在手機裡。' : pend ? `有 ${pend} 次訓練還沒同步到試算表` : '✅ 都已同步到試算表的「重訓紀錄」分頁');
+    return `<div class="sync-box" style="margin-top:12px">
+      <button type="button" class="btn secondary" onclick="App.wkSync()"${wkSyncBusy ? ' disabled' : ''}>☁️ 同步到記帳試算表（重訓紀錄）</button>
+      <div class="sync-status ${wkSyncMsg ? wkSyncCls : pend && cloudOn() ? 'err' : ''}" id="wk-sync-status">${esc(msg)}</div>
+      ${S.wkSheetLink ? `<a class="btn ghost" style="text-align:center;text-decoration:none" href="${esc(S.wkSheetLink)}" target="_blank" rel="noopener">📄 打開「重訓紀錄」分頁</a>` : ''}
+      <button type="button" class="wk-mini" style="margin-top:8px" onclick="App.wkSyncAll()">🔁 全部重新同步</button>
+    </div>`;
+  }
+  async function wkCloud(manual) {
+    const keys = Object.keys(S.wkSync || {});
+    if (!cloudOn()) { if (manual) toast('請先到設定頁填 Apps Script 網址和暗號'); return; }
+    if (!keys.length) { if (manual) { wkSyncMsg = '✅ 都已同步了'; wkSyncCls = 'ok'; renderWk(); } return; }
+    if (wkSyncBusy) return;
+    wkSyncBusy = true; wkSyncMsg = `同步中…（${keys.length} 次訓練）`; wkSyncCls = ''; renderWk();
+    try {
+      let n = 0;
+      for (let b = 0; b < keys.length; b += 5) {
+        const sessions = keys.slice(b, b + 5).map(k => {
+          const [date, key] = k.split('|'), w = ((S.workouts || {})[date] || {})[key], d = wkDay(key);
+          if (!w) return { date, key, removed: true };
+          const sets = []; (w.ex || []).forEach(x => (x.sets || []).forEach((st, i) => sets.push({ exercise: x.name, set: i + 1, w: st.w ?? '', r: st.r ?? '', done: !!st.done })));
+          return { date, key, title: d ? d.title : '', min: w.min || '', sets };
+        });
+        const data = await cloudCall('saveWorkouts', { sessions });
+        (data.done || []).forEach(k => { if (S.wkSync) delete S.wkSync[k]; n++; });
+        if (data.link) S.wkSheetLink = data.link;
+        persist();
+      }
+      wkSyncMsg = `✅ 已同步 ${n} 次訓練到「重訓紀錄」分頁`; wkSyncCls = 'ok';
+      if (manual) toast('☁️ 重訓紀錄已同步到試算表');
+    } catch (e) {
+      wkSyncCls = 'err';
+      wkSyncMsg = /未知的 action/.test(e.message) ? '❌ Apps Script 還是舊版：請把新版 Sync.gs 貼上，然後「部署 → 管理部署作業 → ✏️ 編輯 → 新版本 → 部署」。紀錄先存在手機，更新後再按一次就好。' : '❌ ' + e.message + '（紀錄先存在手機，等一下再按一次）';
+      if (manual) toast('☁️ 重訓紀錄同步失敗');
+    } finally { wkSyncBusy = false; renderWk(); }
   }
   function renderWk() {
     const v = $('view-exercise'); if (!v) return;
@@ -4289,7 +4330,7 @@
       if (S.records[date] && S.records[date].exType === 'rest' && min) S.records[date].exType = '';
       syncExToRecord(date);
       S.wkDraft = null; wkStopTimer(); persist();
-      refreshStats(); renderWk(); cloudPush([date]);
+      wkQueue(date, D.key); refreshStats(); renderWk(); cloudPush([date]); wkCloud(false);
       toast(`💪 DAY ${D.key} 已儲存${min ? `・運動紀錄＋重訓 ${min} 分鐘` : ''}`);
     },
     wkHist(id) { wkOpenHist = wkOpenHist === id ? '' : id; const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; },
@@ -4298,9 +4339,11 @@
       const w = (S.workouts || {})[date]; if (!w || !w[key]) return;
       delete w[key]; if (!Object.keys(w).length) delete S.workouts[date];
       const arr = (S.exercises || {})[date]; if (arr) { const i = arr.findIndex(x => x.id === 'wk-' + key); if (i >= 0) arr.splice(i, 1); if (!arr.length) delete S.exercises[date]; syncExToRecord(date); }
-      wkDelAsk = ''; persist(); refreshStats(); renderWk(); cloudPush([date]); toast('已刪除這次紀錄');
+      wkDelAsk = ''; wkQueue(date, key); refreshStats(); renderWk(); cloudPush([date]); wkCloud(false); toast('已刪除這次紀錄');
     },
     wkEdDay(i) { wkEdDay = i; renderWk(); wkScroll('wk-editor'); },
+    wkSync() { wkCloud(true); },
+    wkSyncAll() { if (!confirm('把手機裡全部的重訓紀錄重新寫一次到試算表？（同一天同一課表會覆蓋，不會重複）')) return; wkAllSessions().forEach(({ date, key }) => wkQueue(date, key)); wkCloud(true); },
     wkEditOpen() { wkEdit = wkClone(wkPlan()); wkEdDay = 0; renderWk(); wkScroll('wk-editor'); },
     wkEditCancel() { wkEdit = null; renderWk(); },
     wkEd(di, ei, k, v) {
@@ -6151,7 +6194,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-2';
+  const APP_VERSION = '2026.12.13-3';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
