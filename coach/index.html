@@ -3331,6 +3331,11 @@
   }
   // 同步到 Google 試算表（健康26／26H2）
   const syncBusy = {};
+  const waitVisible = () => new Promise(r => {
+    if (document.visibilityState === 'visible') return r();
+    const f = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', f); r(); } };
+    document.addEventListener('visibilitychange', f);
+  });
   async function syncSheets(kind) {
     const st = $(kind === 'food' ? 'food-sync-status' : 'money-sync-status');
     if (!cloudOn()) { st.textContent = '請先到「⚙️ 設定 → ☁️ 試算表連線」填好網址和暗號'; st.className = 'sync-status err'; return; }
@@ -3371,6 +3376,12 @@
           try { data = await cloudCall(kind === 'food' ? 'syncFood' : 'syncExpense', { items: batch.map(toPayload) }); break; }
           catch (e) {
             // 試算表正在處理上一次的登記（例如剛剛切到別的 App 時還沒做完），等一下再試
+            // 連線中斷（多半是登記途中切到別的 App，iOS 會切斷連線，但試算表其實已經寫進去了）：
+            // 回到遊戲後自動再問一次；Apps Script 會認出已寫過的項目，不會重複登記
+            if (/^連不上 Apps Script/.test(e.message) && attempt < 4) {
+              st.textContent = '連線中斷了（可能剛切到別的 App），回來後自動確認一次……'; st.className = 'sync-status';
+              await waitVisible(); await new Promise(r => setTimeout(r, 2500)); continue;
+            }
             if (/鎖定|lock|Lock|timed out|逾時/.test(e.message) && attempt < 4) {
               st.textContent = `試算表忙碌中，${8} 秒後自動重試（第 ${attempt + 1} 次）……`;
               await new Promise(r => setTimeout(r, 8000)); continue;
@@ -6484,7 +6495,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.14-2';
+  const APP_VERSION = '2026.12.14-3';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
