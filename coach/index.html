@@ -344,6 +344,12 @@
   .wk-best { font-size: .8rem; color: #b27a00; font-weight: 700; margin-top: 6px; }
   .wk-set { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: .82rem; color: var(--muted); }
   .wk-set input { width: 70px; min-width: 0; flex: 1; text-align: center; padding: 8px 4px; }
+  .wk-tpl summary { font-weight: 800; font-size: .95rem; cursor: pointer; list-style: none; }
+  .wk-tpl summary::-webkit-details-marker { display: none; }
+  .wk-tpl summary::after { content: ' ▾'; color: var(--muted); }
+  .wk-tpl[open] summary::after { content: ' ▴'; }
+  .wk-tpl[open] summary { margin-bottom: 8px; }
+  .wk-h-names { display: block; font-weight: 400; color: var(--ink); opacity: .75; margin-top: 2px; line-height: 1.4; }
   .wk-sw { flex: none; border: 1.5px solid #4a6fd6; color: #4a6fd6; background: #fff; border-radius: 12px; font: inherit; font-weight: 800; font-size: .82rem; padding: 0 10px; height: 44px; min-width: 96px; }
   .wk-sw.on { background: #4a6fd6; color: #fff; }
   .wkq-sw { display: block; width: 100%; margin-top: 10px; border: none; border-radius: 14px; background: #4a6fd6; color: #fff; font: inherit; font-weight: 900; font-size: 1.15rem; padding: 14px; }
@@ -377,7 +383,7 @@
   .wk-h-row .k { font-size: 1.5rem; font-weight: 900; color: var(--primary); width: 26px; text-align: center; }
   .wk-h-row .t { flex: 1; font-size: .86rem; font-weight: 700; }
   .wk-h-row .t small { display: block; font-weight: 400; color: var(--muted); }
-  .wk-h-detail { font-size: .8rem; line-height: 1.6; padding: 0 0 8px 36px; }
+  .wk-h-detail { font-size: .8rem; line-height: 1.6; padding: 0 0 8px 8px; }
   .wk-del { font-size: .8rem; background: var(--primary-soft); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
   .wk-ed-day { border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 10px; }
   .wk-ed-k { font-weight: 900; color: var(--primary); margin-bottom: 6px; }
@@ -4078,7 +4084,7 @@
   ];
   const wkClone = o => JSON.parse(JSON.stringify(o));
   const wkPlan = () => (Array.isArray(S.wkPlan) && S.wkPlan.length === 4 ? S.wkPlan : WK_DEFAULT);
-  const WK_FREE = { key: 'X', weekday: '任何一天', title: '自選組合', focus: '自己挑今天要練的動作', exercises: [] };
+  const WK_FREE = { key: 'X', weekday: '任何一天', title: '重訓', focus: '想練哪裡就練哪裡', exercises: [] };
   const wkDay = k => k === 'X' ? WK_FREE : wkPlan().find(d => d.key === k);
   const wkLetter = k => k === 'X' ? '自' : k;
   const wkSetCount = d => d.exercises.reduce((a, x) => a + (x.sets || 0), 0);
@@ -4119,7 +4125,7 @@
   const wkMoveUnit = name => (S.wkMoveUnit || {})[name] || '';
   function wkLib() {
     const groups = [], seen = new Set();
-    wkPlan().forEach(d => groups.push({ label: `DAY ${d.key} · ${d.title}`, items: d.exercises.filter(x => !seen.has(x.name) && seen.add(x.name)) }));
+    wkPlan().forEach(d => groups.push({ label: `範本：${d.title}`, items: d.exercises.filter(x => !seen.has(x.name) && seen.add(x.name)) }));
     const extra = [];
     WK_DEFAULT.forEach(d => d.exercises.forEach(x => { if (!seen.has(x.name)) { seen.add(x.name); extra.push(x); } }));
     if (extra.length) groups.push({ label: '預設課表的其他動作', items: extra });
@@ -4189,40 +4195,25 @@
   }
 
   function wkHeroHTML() {
-    const done = wkDoneThisWeek(), wi = (new Date().getDay() + 6) % 7, slot = WK_WEEK[wi], wdName = WK_WEEK[wi].wd;
-    const badges = WK_KEYS.map(k => `<span class="wk-badge${done.has(k) ? ' on' : ''}">${done.has(k) ? '✓' : k}</span>`).join('');
-    const next = WK_KEYS.find(k => !done.has(k));
-    let small, big, sub, btnKey, btnTxt;
-    if (!next) { small = '本週 A–D 都練過了 🎉'; big = '四天都練完了！'; sub = '好好恢復，下週繼續。想多練也可以再做一次。'; btnKey = 'A'; btnTxt = '再練一次 DAY A'; }
-    else if (slot.kind === 'strength' && !done.has(slot.key)) { const d = wkDay(slot.key); small = '今天建議（只是建議，想練什麼自己選）'; big = `DAY ${d.key} · ${esc(d.title)}`; sub = `${wdName} · ${esc(d.focus)} · ${d.exercises.length} 個動作 · ${wkSetCount(d)} 組`; btnKey = d.key; btnTxt = '開始訓練'; }
-    else { const d = wkDay(next); small = '今天建議（只是建議，想練什麼自己選）'; big = slot.kind === 'strength' ? `今天的 DAY ${slot.key} 已完成 ✓` : slot.label; sub = `${slot.kind === 'strength' ? '' : esc(slot.detail) + '。'}下一課是${esc(d.weekday)} DAY ${d.key} · ${esc(d.title)}`; btnKey = d.key; btnTxt = `先看下一課 DAY ${d.key}`; }
+    const D = S.wkDraft, n = D ? D.ex.length : 0;
     return `<div class="card wk-hero">
-      <div class="wk-hero-top"><span>本週已練 <b>${wkDaysThisWeek()}</b> / 4 天</span><span class="wk-badges">${badges}</span></div>
-      <div class="wk-small">${small}</div><div class="wk-big">${big}</div><div class="wk-sub">${sub}</div>
-      <div class="wk-pickday-t">今天要練哪些？點一個開始</div>
-      <div class="wk-pickday">${wkPlan().concat([WK_FREE]).map(d => `<button type="button" class="${(S.wkDraft ? S.wkDraft.key : btnKey) === d.key ? 'on' : ''}" onclick="App.wkOpen('${d.key}'${S.wkDraft && S.wkDraft.key === d.key ? ', true' : ''})"><b>${d.key === 'X' ? '🧩' : d.key}</b>${d.key === 'X' ? '自選' : esc(d.title)}</button>`).join('')}</div>
-      <div class="wk-steps">👣 每天走 ${wkStepsGoal().toLocaleString()} 步 · 維持動態生活（重訓日、有氧日、休息日都算）</div>
+      <div class="wk-hero-top"><span>本週已練 <b>${wkDaysThisWeek()}</b> 天</span></div>
+      <div class="wk-big">今天想練什麼？</div>
+      <div class="wk-sub">想練哪裡就練哪裡，開始後從動作庫一個一個加進來就好。</div>
+      ${D ? `<button type="button" class="btn" onclick="App.wkOpen('${D.key}', true)">📝 繼續記錄${D.date !== today() ? `（${md(D.date)}）` : ''}・${n} 個動作</button>`
+        : `<button type="button" class="btn" onclick="App.wkOpen('X')">🏋️ 開始今天的訓練</button>`}
+      <div class="wk-steps">👣 每天走 ${wkStepsGoal().toLocaleString()} 步 · 維持動態生活</div>
     </div>`;
   }
+  // 動作範本：想一次帶入一整組動作時用（不分星期、不分部位）
   function wkWeekHTML() {
-    const done = wkDoneThisWeek(), wi = (new Date().getDay() + 6) % 7;
-    const grid = WK_WEEK.map((s, i) => {
-      const d = s.key ? wkDay(s.key) : null, ic = s.kind === 'strength' ? '🏋️' : s.kind === 'cardio' ? '❤️' : '🌙';
-      return `<div class="wk-cell${i === wi ? ' today' : ''}${d && done.has(s.key) ? ' done' : ''}"${d ? ` onclick="App.wkOpen('${s.key}')"` : ''}>
-        <div class="wd">${s.wd}${i === wi ? '<small>今天</small>' : ''}</div><div class="ic">${ic}</div>
-        <div class="lb">${d ? '重訓 ' + s.key : s.label}</div><div class="dt">${d ? esc(d.title) : s.kind === 'cardio' ? '輕～中強度' : '彈性'}</div>
-        ${d && done.has(s.key) ? '<div class="ok">✓ 已完成</div>' : ''}</div>`;
-    }).join('');
-    const cards = wkPlan().map(d => `<div class="wk-day${done.has(d.key) ? ' done' : ''}" onclick="App.wkOpen('${d.key}')">
-        <div class="k">${d.key}</div><div class="info"><b>${esc(d.weekday)} · ${esc(d.title)}</b>${done.has(d.key) ? '<span class="wk-tag ok">✓ 本週已完成</span>' : ''}
-        <small>${esc(d.focus)}</small><p>${d.exercises.map(x => esc(x.name)).join('、')}</p></div></div>`).join('');
-    return `<div class="card"><h2>📅 一週課表 ${S.wkPlan ? '<span class="wk-tag">你已自訂課表 · 不是預設版</span>' : ''}</h2>
-      <p class="muted wk-p">每週重訓 4 天（A–D），中間穿插有氧／休息。下面的星期只是<b>建議</b>，哪天練哪一課、要不要混著練都可以自己決定；點任一課就能開始記錄。</p>
-      <div class="wk-grid">${grid}</div>
-      <div class="wk-stepbar">👣 <b>每天 ${wkStepsGoal().toLocaleString()} 步 · 維持動態生活</b><br><small>步數是每天的底盤：有氧日可以用快走走滿，重訓日練完也要記得走。</small></div>
+    const cards = wkPlan().map(d => `<div class="wk-day" onclick="App.wkTpl('${d.key}')">
+        <div class="info"><b>${esc(d.title)}</b><p>${d.exercises.map(x => esc(x.name)).join('、')}</p></div></div>`).join('');
+    return `<details class="card wk-tpl"${wkEdit ? ' open' : ''}><summary>📋 動作範本（想一次帶入一整組動作時用）</summary>
+      <p class="muted wk-p">點一個範本，會把裡面的動作全部加進今天的訓練；加進來之後一樣可以刪、換、加。</p>
       <div class="wk-days">${cards}</div>
-      <button type="button" class="btn ghost" style="margin-top:10px" onclick="App.wkEditOpen()">✏️ 編輯課表項目</button>
-    </div>`;
+      <button type="button" class="btn ghost" style="margin-top:10px" onclick="App.wkEditOpen()">✏️ 編輯範本</button>
+    </details>`;
   }
   function wkTimerText() { return wkTimerOn ? (wkTimerLeft > 0 ? `${Math.floor(wkTimerLeft / 60)}:${String(wkTimerLeft % 60).padStart(2, '0')}` : '時間到！') : '—'; }
   function wkRecHTML() {
@@ -4247,7 +4238,7 @@
       <button type="button" class="wk-exdone${x.done ? ' on' : ''}" onclick="App.wkExDone(${ei})" aria-pressed="${!!x.done}">${x.done ? `✅ 完成了・記 ${x.sets.filter(st => st.done).length} 組（點一下可以取消）` : '✔️ 這個動作完成（只記有填的組）'}</button>
     </div>`).join('');
     return `<div class="card wk-rec" id="wk-rec">
-      <h2><span>📝 ${D.key === 'X' ? '🧩' : 'DAY ' + D.key} · ${esc(day.title)}</span><button type="button" class="wk-x" onclick="App.wkClose()" aria-label="關閉">✕</button></h2>
+      <h2><span>📝 ${D.date === today() ? '今天' : nice(D.date)}的重訓</span><button type="button" class="wk-x" onclick="App.wkClose()" aria-label="關閉">✕</button></h2>
       <p class="muted wk-p">已完成 ${exDone} / ${D.ex.length} 個動作 · 灰字是上一組／上次的數字，點一下就會填入</p>
       ${D.ex.length ? `<button type="button" class="btn wkq-open" onclick="App.wkQ()">⚡ 快速登記模式<small class="btn-sub">一次只看一組・大按鈕加減重量次數・按完成自動計時、跳下一組</small></button>` : ''}
       ${wkGsNote()}
@@ -4255,26 +4246,25 @@
       <div class="wk-seg2"><button type="button" class="${D.where !== 'home' ? 'on' : ''}" aria-pressed="${D.where !== 'home'}" onclick="App.wkWhere('gym')">🏋️ 健身房</button><button type="button" class="${D.where === 'home' ? 'on' : ''}" aria-pressed="${D.where === 'home'}" onclick="App.wkWhere('home')">🏠 在家</button></div>
       <div class="wk-timer"><span>⏱️ 休息</span>${[60, 90, 120, 180].map(s => `<button type="button" onclick="App.wkTimer(${s})">${s}</button>`).join('')}
         <b id="wk-time" role="timer" class="${wkTimerOn && wkTimerLeft <= 0 ? 'up' : ''}">${wkTimerText()}</b>${wkTimerOn ? '<button type="button" class="wk-x" onclick="App.wkTimer(0)" aria-label="停止計時">✕</button>' : ''}</div>
-      <p class="muted wk-p">刪動作、加／減組、臨時加動作只影響今天，不會改課表；要長期修改請用「✏️ 編輯課表項目」。</p>
+      <p class="muted wk-p">刪動作、加／減組、換動作都只影響這次，不會改到動作範本。</p>
       ${exHTML || '<div class="wk-empty" style="margin:10px 0">今天自己選！<br><small>從下面「從動作庫選」一個一個加，或按「整課加入」把整課放進來（可以混好幾課）。</small></div>'}
       <div class="wk-add"><b>➕ 加動作到今天（只影響今天）</b>
         <div class="wk-line"><select id="wk-new-pick" class="wk-pick"><option value="">— 從動作庫選 —</option>${wkLib().map(g => `<optgroup label="${esc(g.label)}">${g.items.filter(x => !D.ex.some(e => e.name === x.name)).map(x => `<option>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}<option value="__new">➕ 輸入新動作…</option></select><input type="number" inputmode="numeric" id="wk-new-sets" value="3" min="1" max="10" style="max-width:56px;text-align:center"><span>組</span></div>
         <button type="button" class="btn ghost" onclick="App.wkExAdd()">加入這個動作</button>
-        <div class="wk-pickday" style="margin-top:10px"><span>整課加入：</span>${wkPlan().map(d => `<button type="button" onclick="App.wkAddDay('${d.key}')"><b>${d.key}</b>${esc(d.title)}</button>`).join('')}</div></div>
+        <div class="wk-pickday" style="margin-top:10px"><span>套用範本：</span>${wkPlan().map(d => `<button type="button" onclick="App.wkAddDay('${d.key}')">${esc(d.title)}</button>`).join('')}</div></div>
       <div class="wk-line wk-minline"><label>⏳ 這次練了大約</label><input type="number" inputmode="numeric" value="${esc(D.minTouched ? D.min : wkEstMin(D.ex))}" oninput="App.wkMin(this.value)"><span>分鐘</span></div>
       <p class="muted wk-p">儲存時會在 ${D.date === today() ? '今天' : nice(D.date)} 的運動紀錄放一筆「重訓 X 分鐘」，經驗值和紀律分照原本的運動規則算，不會多加。</p>
       <div class="wk-msg" id="wk-msg" role="alert">${esc(wkMsg)}</div>
       <button type="button" class="btn" onclick="App.wkSave()">💾 儲存這次訓練</button>
-      <p class="muted wk-p">同一天同一課表重複儲存，會覆蓋先前的紀錄。</p>
+      <p class="muted wk-p">同一天再儲存會覆蓋這次的紀錄；之後想加動作，按「繼續記錄」或「開始今天的訓練」就會打開今天這筆。</p>
     </div>`;
   }
   function wkEditHTML() {
     if (!wkEdit) return '';
     const f = (di, ei, k, v, ph, type) => `<input type="${type || 'text'}"${type === 'number' ? ' inputmode="numeric"' : ''} value="${esc(v)}" placeholder="${ph}" oninput="App.wkEd(${di},${ei},'${k}',this.value)">`;
-    return `<div class="card wk-editor" id="wk-editor"><h2><span>✏️ 編輯課表</span><button type="button" class="wk-x" onclick="App.wkEditCancel()" aria-label="取消">✕</button></h2>
-      <div class="wk-seg2">${wkEdit.map((d, di) => `<button type="button" class="${di === wkEdDay ? 'on' : ''}" aria-pressed="${di === wkEdDay}" onclick="App.wkEdDay(${di})">DAY ${d.key}</button>`).join('')}</div>
-      ${wkEdit.map((d, di) => di !== wkEdDay ? '' : `<div class="wk-ed-day"><div class="wk-ed-k">DAY ${d.key}</div>
-        <div class="wk-ed-grid"><label>星期${f(di, -1, 'weekday', d.weekday, '週二')}</label><label>標題${f(di, -1, 'title', d.title, '上半身')}</label><label class="full">重點${f(di, -1, 'focus', d.focus, '胸 · 背 · 肩')}</label></div>
+    return `<div class="card wk-editor" id="wk-editor"><h2><span>✏️ 編輯動作範本</span><button type="button" class="wk-x" onclick="App.wkEditCancel()" aria-label="取消">✕</button></h2>
+      <div class="wk-seg2">${wkEdit.map((d, di) => `<button type="button" class="${di === wkEdDay ? 'on' : ''}" aria-pressed="${di === wkEdDay}" onclick="App.wkEdDay(${di})">${esc(d.title || '範本 ' + (di + 1))}</button>`).join('')}</div>
+      ${wkEdit.map((d, di) => di !== wkEdDay ? '' : `<div class="wk-ed-day"><div class="wk-ed-grid"><label class="full">範本名稱${f(di, -1, 'title', d.title, '例如：常練組合')}</label></div>
         ${d.exercises.map((x, ei) => `<div class="wk-ed-ex">
           <div class="wk-ed-bar"><b>${ei + 1}.</b><button type="button" onclick="App.wkEdMove(${di},${ei},-1)"${ei === 0 ? ' disabled' : ''} aria-label="上移">↑</button><button type="button" onclick="App.wkEdMove(${di},${ei},1)"${ei === d.exercises.length - 1 ? ' disabled' : ''} aria-label="下移">↓</button><button type="button" onclick="App.wkEdDel(${di},${ei})" aria-label="刪除">🗑️</button></div>
           <div class="wk-ed-grid"><label class="full">名稱${f(di, ei, 'name', x.name, '動作名稱')}</label>
@@ -4284,9 +4274,9 @@
           <label class="full">在家替代${f(di, ei, 'home', x.home, '')}</label><label class="full">動作提示${f(di, ei, 'cue', x.cue, '')}</label></div></div>`).join('')}
         <button type="button" class="wk-mini" onclick="App.wkEdAdd(${di})">＋ 新增動作</button></div>`).join('')}
       <div class="wk-msg" id="wk-ed-msg" role="alert"></div>
-      <button type="button" class="btn" onclick="App.wkEditSave()">💾 儲存課表</button>
+      <button type="button" class="btn" onclick="App.wkEditSave()">💾 儲存範本</button>
       <button type="button" class="btn ghost" onclick="App.wkEditCancel()">取消</button>
-      ${S.wkPlan ? '<button type="button" class="btn ghost" onclick="App.wkReset()">↩️ 恢復預設課表</button>' : ''}
+      ${S.wkPlan ? '<button type="button" class="btn ghost" onclick="App.wkReset()">↩️ 恢復預設範本</button>' : ''}
     </div>`;
   }
   function wkLogHTML() {
@@ -4296,16 +4286,19 @@
     // 隱藏的項目：之後有更新的訓練用到這個動作才會再出現
     const bl = Object.entries(bests).filter(([n]) => !hide[n] || all.some(x => (x.s.at || '') > hide[n] && (x.s.ex || []).some(e => e.name === n))).sort((a, b) => b[1].w - a[1].w);
     wkBestList = bl.map(x => x[0]);
-    const mon = mondayOf(today()), wk = all.filter(x => x.date >= mon).length;
-    const hist = all.map(({ date, key, s }) => {
-      const id = date + key, n = (s.ex || []).reduce((a, x) => a + (x.sets || []).filter(st => st.done).length, 0), d = wkDay(key);
-      return `<div class="wk-h"><div class="wk-h-row" onclick="App.wkHist('${id}')"><span class="k">${wkLetter(key)}</span><span class="t">${nice(date)} · ${esc(d ? d.title : '')}<small>完成 ${n} 組${s.min ? ' · ' + s.min + ' 分鐘' : ''}</small></span>
-        <button type="button" class="wk-x" onclick="event.stopPropagation();App.wkDelAsk('${id}')" aria-label="刪除">🗑️</button></div>
-        ${wkDelAsk === id ? `<div class="wk-del">確定刪除這次紀錄？（那天運動紀錄裡的「重訓」也會一起刪掉）<div class="wk-row2"><button type="button" class="wk-mini danger" onclick="App.wkDel('${date}','${key}')">確定刪除</button><button type="button" class="wk-mini" onclick="App.wkDelAsk('')">取消</button></div></div>` : ''}
-        ${wkOpenHist === id ? `<div class="wk-h-detail">${(s.ex || []).map(x => `<div><b>${esc(x.name)}</b>：${(x.sets || []).map(st => (x.unit === 'sec' ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} 秒` : `${st.w !== '' && st.w != null ? esc(st.w) : '—'}kg×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）')).join('、')}</div>`).join('')}</div>` : ''}</div>`;
+    const mon = mondayOf(today()), byDate = {};
+    all.forEach(x => { (byDate[x.date] = byDate[x.date] || []).push(x); });
+    const dates = Object.keys(byDate).sort().reverse(), wk = dates.filter(d => d >= mon).length;
+    const fmtSet = (x, st) => (x.unit === 'sec' ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} 秒` : `${st.w !== '' && st.w != null ? esc(st.w) : '—'}kg×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
+    const hist = dates.map(date => {
+      const ss = byDate[date], exs = [].concat(...ss.map(x => x.s.ex || [])), n = exs.reduce((a, x) => a + (x.sets || []).filter(st => st.done).length, 0), min = ss.reduce((a, x) => a + (num(x.s.min) || 0), 0);
+      return `<div class="wk-h"><div class="wk-h-row" onclick="App.wkHist('${date}')"><span class="t">${nice(date)}<small>${exs.length} 個動作 · 完成 ${n} 組${min ? ' · ' + min + ' 分鐘' : ''}</small><small class="wk-h-names">${exs.map(x => esc(x.name)).join('、')}</small></span>
+        <button type="button" class="wk-x" onclick="event.stopPropagation();App.wkDelAsk('${date}')" aria-label="刪除">🗑️</button></div>
+        ${wkDelAsk === date ? `<div class="wk-del">確定刪除 ${nice(date)} 的重訓紀錄？（那天運動紀錄裡的「重訓」也會一起刪掉）<div class="wk-row2"><button type="button" class="wk-mini danger" onclick="App.wkDelDay('${date}')">確定刪除</button><button type="button" class="wk-mini" onclick="App.wkDelAsk('')">取消</button></div></div>` : ''}
+        ${wkOpenHist === date ? `<div class="wk-h-detail">${exs.map(x => `<div><b>${esc(x.name)}</b>：${(x.sets || []).map(st => fmtSet(x, st)).join('、')}</div>`).join('')}</div>` : ''}</div>`;
     }).join('');
     return `<div class="card"><h2>📈 進度與紀錄</h2>
-      <div class="wk-stats"><div><b>${all.length}</b><small>總訓練次數</small></div><div><b>${wk}</b><small>本週次數</small></div><div><b>${bl.length}</b><small>有最佳紀錄的動作</small></div></div>
+      <div class="wk-stats"><div><b>${dates.length}</b><small>總訓練天數</small></div><div><b>${wk}</b><small>本週天數</small></div><div><b>${bl.length}</b><small>有最佳紀錄的動作</small></div></div>
       <h3 class="wk-h3">🏆 個人最佳（單組最重／計時最久）</h3>
       ${bl.length ? bl.map(([n, b], i) => `<div class="wk-best-row"><span>${esc(n)}</span><span><b>${wkBestTxt(b)}</b> <small>${md(b.date)}</small><button type="button" class="wk-x wk-best-del" onclick="App.wkBestAsk(${i})" aria-label="刪除${esc(n)}">🗑️</button></span></div>
         ${wkBestAskName === n ? `<div class="wk-del">要怎麼刪除「${esc(n)}」？
@@ -4437,10 +4430,19 @@
     wkOpen(k, cont) {
       const D = S.wkDraft;
       if (!(cont && D) && !(D && D.key === k && D.date === today())) {
-        if (D && D.ex.some(x => x.sets.some(s => s.done || s.w !== '' || s.r !== '')) && !confirm(`${D.key === 'X' ? '自選組合' : 'DAY ' + D.key} 還有沒儲存的紀錄，要放棄它改開${k === 'X' ? '自選組合' : ' DAY ' + k} 嗎？`)) return;
+        if (D && D.ex.some(x => x.sets.some(s => s.done || s.w !== '' || s.r !== '')) && !confirm('還有沒儲存的重訓紀錄，要放棄它重新開始嗎？')) return;
         wkStartDraft(k, today());
       }
       renderWk(); wkScroll('wk-rec');
+    },
+    wkTpl(k) {
+      if (!S.wkDraft) wkStartDraft('X', today());
+      App.wkAddDay(k); wkScroll('wk-rec');
+    },
+    wkDelDay(date) {
+      const w = (S.workouts || {})[date]; if (!w) return;
+      Object.keys(w).forEach(k => App.wkDel(date, k, true));
+      persist(); refreshStats(); renderWk(); cloudPush([date]); wkCloud(false); toast(`已刪除 ${nice(date)} 的重訓紀錄`);
     },
     wkClose() {
       const D = S.wkDraft; if (D && D.ex.some(x => x.sets.some(s => s.done || s.w !== '' || s.r !== '')) && !confirm('還沒儲存，確定關掉這次記錄嗎？')) return;
@@ -4618,19 +4620,19 @@
       syncExToRecord(date);
       S.wkDraft = null; wkStopTimer(); persist();
       wkQueue(date, D.key); refreshStats(); renderWk(); cloudPush([date]); wkCloud(false);
-      toast(`💪 ${D.key === 'X' ? '自選組合' : 'DAY ' + D.key} 已儲存${min ? `・運動紀錄＋重訓 ${min} 分鐘` : ''}`);
+      toast(`💪 重訓已儲存${min ? `・運動紀錄＋重訓 ${min} 分鐘` : ''}`);
     },
     wkHist(id) { wkOpenHist = wkOpenHist === id ? '' : id; const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; },
     wkDelAsk(id) { wkDelAsk = id; const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; },
-    wkDel(date, key) {
+    wkDel(date, key, quiet) {
       const w = (S.workouts || {})[date]; if (!w || !w[key]) return;
       delete w[key]; if (!Object.keys(w).length) delete S.workouts[date];
       const arr = (S.exercises || {})[date]; if (arr) { const i = arr.findIndex(x => x.id === 'wk-' + key); if (i >= 0) arr.splice(i, 1); if (!arr.length) delete S.exercises[date]; syncExToRecord(date); }
-      wkDelAsk = ''; wkQueue(date, key); refreshStats(); renderWk(); cloudPush([date]); wkCloud(false); toast('已刪除這次紀錄');
+      wkDelAsk = ''; wkQueue(date, key); if (quiet) return; refreshStats(); renderWk(); cloudPush([date]); wkCloud(false); toast('已刪除這次紀錄');
     },
     wkEdDay(i) { wkEdDay = i; renderWk(); wkScroll('wk-editor'); },
     wkSync() { wkCloud(true); },
-    wkSyncAll() { if (!confirm('把手機裡全部的重訓紀錄重新寫一次到試算表？（同一天同一課表會覆蓋，不會重複）')) return; wkAllSessions().forEach(({ date, key }) => wkQueue(date, key)); wkCloud(true); },
+    wkSyncAll() { if (!confirm('把手機裡全部的重訓紀錄重新寫一次到試算表？（同一天會覆蓋，不會重複）')) return; wkAllSessions().forEach(({ date, key }) => wkQueue(date, key)); wkCloud(true); },
     wkEditOpen() { wkEdit = wkClone(wkPlan()); wkEdDay = 0; renderWk(); wkScroll('wk-editor'); },
     wkEditCancel() { wkEdit = null; renderWk(); },
     wkEd(di, ei, k, v) {
@@ -4644,10 +4646,10 @@
     wkEditSave() {
       const err = m => { const el = $('wk-ed-msg'); if (el) el.textContent = m; toast(m); };
       for (const [di, d] of wkEdit.entries()) {
-        const tag = `DAY ${d.key}`, fail = m => { if (wkEdDay !== di) { wkEdDay = di; renderWk(); } err(m); };
+        const tag = `範本「${d.title || d.key}」`, fail = m => { if (wkEdDay !== di) { wkEdDay = di; renderWk(); } err(m); };
         d.weekday = String(d.weekday || '').trim().slice(0, 10); d.title = String(d.title || '').trim().slice(0, 30); d.focus = String(d.focus || '').trim().slice(0, 60);
-        if (!d.weekday) return fail(`${tag}：星期不可以空白`);
-        if (!d.title) return fail(`${tag}：標題不可以空白`);
+        if (!d.weekday) d.weekday = '任何一天';
+        if (!d.title) return fail(`${tag}：名稱不可以空白`);
         if (!d.exercises.length) return fail(`${tag}：至少要有 1 個動作`);
         for (const x of d.exercises) {
           x.name = String(x.name || '').trim().slice(0, 60); if (!x.name) return fail(`${tag}：有動作名稱是空白的`);
@@ -4657,9 +4659,9 @@
         }
         if (new Set(d.exercises.map(x => x.name)).size !== d.exercises.length) return fail(`${tag}：同一天有重複的動作名稱`);
       }
-      S.wkPlan = wkClone(wkEdit); wkEdit = null; persist(); renderWk(); toast('✅ 課表已儲存，之後都用這份');
+      S.wkPlan = wkClone(wkEdit); wkEdit = null; persist(); renderWk(); toast('✅ 範本已儲存');
     },
-    wkReset() { if (!confirm('恢復預設課表？你自訂的課表會消失（訓練紀錄不受影響）。')) return; S.wkPlan = null; wkEdit = null; persist(); renderWk(); toast('已恢復預設課表'); },
+    wkReset() { if (!confirm('恢復預設範本？你改過的範本會消失（訓練紀錄不受影響）。')) return; S.wkPlan = null; wkEdit = null; persist(); renderWk(); toast('已恢復預設範本'); },
   };
 
   // ---------- 和教練玩小遊戲 ----------
@@ -6482,7 +6484,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.14-1';
+  const APP_VERSION = '2026.12.14-2';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
