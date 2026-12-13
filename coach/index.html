@@ -332,7 +332,8 @@
   .wk-timer b { margin-left: auto; font-size: 1.15rem; min-width: 50px; text-align: right; font-variant-numeric: tabular-nums; }
   .wk-timer b.up { color: var(--primary); }
   .wk-ex { border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; margin: 10px 0; }
-  .wk-ex-h { display: flex; justify-content: space-between; align-items: center; font-size: 1rem; }
+  .wk-ex-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 1rem; }
+  .wk-pick { flex: 1; min-width: 0; font: inherit; font-weight: 800; font-size: 1.02rem; color: var(--ink); padding: 8px 10px; border-radius: 12px; border: 1.5px solid var(--line); background: #fffaf2; }
   .wk-ex-m { font-size: .78rem; color: var(--muted); margin-top: 2px; }
   .wk-cue { font-size: .78rem; background: #fffaf2; border-radius: 10px; padding: 6px 8px; margin-top: 6px; line-height: 1.45; }
   .wk-best { font-size: .8rem; color: #b27a00; font-weight: 700; margin-top: 6px; }
@@ -4046,6 +4047,29 @@
     })));
     return b;
   }
+  // 動作庫：目前課表＋預設課表＋自己學過的動作（S.wkMoves）＋歷史出現過的動作
+  const WK_CUSTOM = name => ({ name, sets: 3, reps: '8–12 下', restSec: 90, gym: '自訂動作', home: '自訂動作', cue: '' });
+  function wkLib() {
+    const groups = [], seen = new Set();
+    wkPlan().forEach(d => groups.push({ label: `DAY ${d.key} · ${d.title}`, items: d.exercises.filter(x => !seen.has(x.name) && seen.add(x.name)) }));
+    const extra = [];
+    WK_DEFAULT.forEach(d => d.exercises.forEach(x => { if (!seen.has(x.name)) { seen.add(x.name); extra.push(x); } }));
+    if (extra.length) groups.push({ label: '預設課表的其他動作', items: extra });
+    const mine = [];
+    (S.wkMoves || []).forEach(n => { if (!seen.has(n)) { seen.add(n); mine.push(WK_CUSTOM(n)); } });
+    wkAllSessions().forEach(({ s }) => (s.ex || []).forEach(x => { if (!seen.has(x.name)) { seen.add(x.name); mine.push(WK_CUSTOM(x.name)); } }));
+    if (mine.length) groups.push({ label: '我學過的動作', items: mine });
+    return groups;
+  }
+  const wkFind = name => { for (const g of wkLib()) { const x = g.items.find(e => e.name === name); if (x) return x; } return null; };
+  const wkRemember = name => { if (wkLib().some(g => g.items.some(e => e.name === name))) return; S.wkMoves = S.wkMoves || []; if (!S.wkMoves.includes(name)) S.wkMoves.push(name); };
+  function wkLastSets(name) { for (const { s } of wkAllSessions()) { const x = (s.ex || []).find(e => e.name === name); if (x && x.sets && x.sets.length) return x.sets; } return []; }
+  function wkPickHTML(ei, cur) {
+    return `<select class="wk-pick" aria-label="換成其他動作" onchange="App.wkSwap(${ei},this.value)">`
+      + wkLib().map(g => `<optgroup label="${esc(g.label)}">${g.items.map(x => `<option${x.name === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')
+      + (wkFind(cur) ? '' : `<option selected>${esc(cur)}</option>`)
+      + `<option value="__new">➕ 輸入新動作…</option></select>`;
+  }
   const wkEstMin = ex => { const sec = ex.reduce((a, x) => a + x.sets.length * ((num(x.restSec) || 60) + 40), 0); return Math.max(5, Math.round(sec / 60 / 5) * 5); };
 
   let wkTimer = null, wkTimerLeft = 0, wkTimerOn = false, wkEdit = null, wkEdDay = 0, wkOpenHist = '', wkDelAsk = '', wkMsg = '';
@@ -4106,7 +4130,7 @@
     const day = wkDay(D.key) || { title: '', key: D.key }, bests = wkBests();
     const total = D.ex.reduce((a, x) => a + x.sets.length, 0), fin = D.ex.reduce((a, x) => a + x.sets.filter(s => s.done).length, 0);
     const exHTML = D.ex.map((x, ei) => `<div class="wk-ex">
-      <div class="wk-ex-h"><b>${esc(x.name)}</b><button type="button" class="wk-x" onclick="App.wkExDel(${ei})" aria-label="今天不做${esc(x.name)}">✕</button></div>
+      <div class="wk-ex-h">${wkPickHTML(ei, x.name)}<button type="button" class="wk-x" onclick="App.wkExDel(${ei})" aria-label="今天不做${esc(x.name)}">✕</button></div>
       <div class="wk-ex-m">${x.sets.length} 組 × ${esc(x.reps)} · 休息 ${x.restSec} 秒</div>
       <div class="wk-ex-m">${D.where === 'home' ? '🏠 在家替代：' + esc(x.home) : '🏋️ ' + esc(x.gym)}</div>
       ${x.cue ? `<div class="wk-cue">💡 ${esc(x.cue)}</div>` : ''}
@@ -4222,8 +4246,21 @@
       const name = $('wk-new-name').value.trim().slice(0, 60), n = Math.min(10, Math.max(1, parseInt($('wk-new-sets').value, 10) || 3));
       if (!name) { toast('請輸入動作名稱'); return; }
       if (D.ex.some(x => x.name === name)) { toast(`今天已經有「${name}」了`); return; }
+      wkRemember(name);
       D.ex.push({ name, reps: '8–12 下', restSec: 90, gym: '自訂動作', home: '自訂動作', cue: '今天臨時加入的動作，照自己的節奏做', sets: Array.from({ length: n }, () => ({ w: '', r: '', done: false })) });
       persist(); renderWk(); toast(`已加入「${name}」（只加今天）`);
+    },
+    wkSwap(ei, v) {
+      const D = S.wkDraft, x = D && D.ex[ei]; if (!x) return;
+      const y = $('scroller').scrollTop, back = () => { renderWk(); $('scroller').scrollTop = y; };
+      let name = v;
+      if (v === '__new') { name = (prompt('新動作的名稱（之後會出現在「我學過的動作」）') || '').trim().slice(0, 60); if (!name) return back(); }
+      if (name === x.name) return back();
+      if (D.ex.some((e, i) => i !== ei && e.name === name)) { toast(`今天已經有「${name}」了`); return back(); }
+      const def = wkFind(name) || WK_CUSTOM(name), last = wkLastSets(name), n = x.sets.length;
+      wkRemember(name);
+      D.ex[ei] = Object.assign(wkClone(def), { sets: Array.from({ length: n }, (_, i) => ({ w: last[i] ? last[i].w ?? '' : '', r: last[i] ? last[i].r ?? '' : '', done: false })) });
+      persist(); back(); toast(`今天改做「${name}」（只影響今天，不改課表）`);
     },
     wkMin(v) { if (!S.wkDraft) return; S.wkDraft.min = v; S.wkDraft.minTouched = true; persist(); },
     wkTimer(s, quiet) {
@@ -6114,7 +6151,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-1';
+  const APP_VERSION = '2026.12.13-2';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
