@@ -4208,7 +4208,7 @@
         <input type="text" inputmode="decimal" id="wk-${ei}-${si}-w" value="${esc(s.w)}" placeholder="${wkPh(x, si, 'w', 'kg')}" onfocus="App.wkFocus(${ei},${si},'w',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>kg ×</span>
         <input type="text" inputmode="numeric" id="wk-${ei}-${si}-r" value="${esc(s.r)}" placeholder="${wkPh(x, si, 'r', '次')}" onfocus="App.wkFocus(${ei},${si},'r',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組次數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>下</span></div>`).join('')}
       <div class="wk-row2"><button type="button" class="wk-mini" onclick="App.wkSet(${ei},1)">＋ 加一組</button><button type="button" class="wk-mini" onclick="App.wkSet(${ei},-1)"${x.sets.length <= 1 ? ' disabled' : ''}>－ 減一組</button></div>
-      <button type="button" class="wk-exdone${x.done ? ' on' : ''}" onclick="App.wkExDone(${ei})" aria-pressed="${!!x.done}">${x.done ? '✅ 這個動作完成了（點一下可以取消）' : '✔️ 這個動作整組完成'}</button>
+      <button type="button" class="wk-exdone${x.done ? ' on' : ''}" onclick="App.wkExDone(${ei})" aria-pressed="${!!x.done}">${x.done ? `✅ 完成了・記 ${x.sets.filter(st => st.done).length} 組（點一下可以取消）` : '✔️ 這個動作完成（只記有填的組）'}</button>
     </div>`).join('');
     return `<div class="card wk-rec" id="wk-rec">
       <h2><span>📝 ${D.key === 'X' ? '🧩' : 'DAY ' + D.key} · ${esc(day.title)}</span><button type="button" class="wk-x" onclick="App.wkClose()" aria-label="關閉">✕</button></h2>
@@ -4404,7 +4404,8 @@
       const x = S.wkDraft && S.wkDraft.ex[ei]; if (!x) return;
       x.done = !x.done;
       if (x.done) {
-        x.sets.forEach((st, si) => { wkFillHint(x, si); st.done = st.w !== '' || st.r !== ''; });
+        // 只算自己有填的組（灰字不會被填進去），沒填的組不會記錄
+        x.sets.forEach(st => { st.done = (st.w !== '' && st.w != null) || (st.r !== '' && st.r != null); });
         if (!x.sets.some(st => st.done)) { x.done = false; toast('這個動作還沒填重量或次數'); }
         else { const r = num(x.restSec); if (r > 0 && D_next(ei)) WK_API.wkTimer(r, true); }
       } else x.sets.forEach(st => { st.done = false; });
@@ -6391,7 +6392,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-12';
+  const APP_VERSION = '2026.12.13-13';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
