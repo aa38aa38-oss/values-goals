@@ -25,6 +25,7 @@ function doPost(e) {
       case 'removeExpense': return syncJson_({ ok: true, results: removeEntries_('expense', body.items || []) });
       case 'save': return syncJson_({ ok: true, saved: gameSave_(body.records || []) });
       case 'list': return syncJson_({ ok: true, records: gameList_() });
+      case 'saveWorkouts': return syncJson_(Object.assign({ ok: true }, saveWorkouts_(body.sessions || [])));
       case 'ask': return syncJson_({ ok: true, answer: gameAsk_(body) });
       default: return syncJson_({ ok: false, error: '未知的 action' });
     }
@@ -223,6 +224,46 @@ function gameList_() {
     let record = {}; try { record = JSON.parse(v[GAME_HEADERS.length - 1] || '{}'); } catch (e) {}
     return { date: v[0], updatedAt: v[1], points: v[2], record };
   }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date));
+}
+
+// ---------- 重訓計畫（「重訓紀錄」分頁，一組一列） ----------
+// sessions: [{ date, key, title, min, removed, sets: [{ exercise, set, w, r, done }] }]
+// 同一天同一課表會先刪掉舊的列再寫入（和遊戲裡「重存覆蓋」一樣）；removed=true 只刪不寫
+const WK_SHEET = '重訓紀錄';
+const WK_HEADERS = ['日期', '課表', '課表名稱', '動作', '第幾組', '重量kg', '次數', '完成', '訓練分鐘', '更新時間'];
+function wkSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(WK_SHEET);
+  if (!sh) { sh = ss.insertSheet(WK_SHEET); sh.appendRow(WK_HEADERS); sh.setFrozenRows(1); sh.getRange(1, 1, 1, WK_HEADERS.length).setFontWeight('bold'); }
+  return sh;
+}
+function saveWorkouts_(sessions) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = wkSheet_(), done = [];
+    sessions.forEach(x => {
+      if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.date) || !/^[A-D]$/.test(x.key)) return;
+      const last = sh.getLastRow();
+      if (last > 1) {
+        const v = sh.getRange(2, 1, last - 1, 2).getDisplayValues();
+        for (let i = v.length - 1; i >= 0; i--) if (v[i][0] === x.date && v[i][1] === x.key) sh.deleteRow(i + 2);
+      }
+      if (!x.removed) {
+        const now = new Date().toISOString();
+        const rows = (x.sets || []).map(st => [x.date, x.key, String(x.title || ''), String(st.exercise || ''), st.set || '', st.w === '' || st.w == null ? '' : Number(st.w) || st.w, st.r === '' || st.r == null ? '' : Number(st.r) || st.r, st.done ? '✓' : '', x.min || '', now]);
+        if (rows.length) {
+          // 插在日期＋課表的正確位置（舊到新），不用整張排序
+          const last2 = sh.getLastRow(), me = x.date + x.key;
+          let at = last2 + 1;
+          if (last2 > 1) { const v = sh.getRange(2, 1, last2 - 1, 2).getDisplayValues(); const i = v.findIndex(r => r[0] + r[1] > me); if (i >= 0) { at = i + 2; sh.insertRowsBefore(at, rows.length); } }
+          sh.getRange(at, 1, rows.length, 1).setNumberFormat('@');
+          sh.getRange(at, 1, rows.length, WK_HEADERS.length).setValues(rows);
+        }
+      }
+      done.push(x.date + '|' + x.key);
+    });
+    return { done: done, link: sheetLink_(sh, 'A1') };
+  } finally { lock.releaseLock(); }
 }
 
 // ---------- 問教練（沿用健康26 的 callGeminiFast） ----------
