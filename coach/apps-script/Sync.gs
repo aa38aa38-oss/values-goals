@@ -11,7 +11,7 @@
  */
 
 // 版本號：遊戲會檢查這個數字，太舊就提醒要更新 Sync.gs
-const SYNC_VER = 2;
+const SYNC_VER = 3;
 
 function doPost(e) {
   let body = {};
@@ -231,14 +231,16 @@ function gameList_() {
 
 // ---------- 重訓計畫（「重訓紀錄」分頁，一組一列） ----------
 // key：A–D 課表，X＝自選組合
-// sessions: [{ date, key, title, min, removed, sets: [{ exercise, set, w, r, done }] }]
+// sessions: [{ date, key, title, min, removed, sets: [{ exercise, set, w, r, sec, done }] }]（計時動作只填 sec 秒數）
 // 同一天同一課表會先刪掉舊的列再寫入（和遊戲裡「重存覆蓋」一樣）；removed=true 只刪不寫
 const WK_SHEET = '重訓紀錄';
-const WK_HEADERS = ['日期', '課表', '課表名稱', '動作', '第幾組', '重量kg', '次數', '完成', '訓練分鐘', '更新時間'];
+const WK_HEADERS = ['日期', '課表', '課表名稱', '動作', '第幾組', '重量kg', '次數', '完成', '訓練分鐘', '更新時間', '秒數'];
 function wkSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(WK_SHEET);
-  if (!sh) { sh = ss.insertSheet(WK_SHEET); sh.appendRow(WK_HEADERS); sh.setFrozenRows(1); sh.getRange(1, 1, 1, WK_HEADERS.length).setFontWeight('bold'); }
+  if (!sh) { sh = ss.insertSheet(WK_SHEET); sh.appendRow(WK_HEADERS); sh.setFrozenRows(1); }
+  // 舊分頁少了新欄位（例如「秒數」）就補上標題
+  sh.getRange(1, 1, 1, WK_HEADERS.length).setValues([WK_HEADERS]).setFontWeight('bold');
   return sh;
 }
 function saveWorkouts_(sessions) {
@@ -254,7 +256,7 @@ function saveWorkouts_(sessions) {
       }
       if (!x.removed) {
         const now = new Date().toISOString();
-        const rows = (x.sets || []).map(st => [x.date, x.key, String(x.title || ''), String(st.exercise || ''), st.set || '', st.w === '' || st.w == null ? '' : Number(st.w) || st.w, st.r === '' || st.r == null ? '' : Number(st.r) || st.r, st.done ? '✓' : '', x.min || '', now]);
+        const rows = (x.sets || []).map(st => [x.date, x.key, String(x.title || ''), String(st.exercise || ''), st.set || '', st.w === '' || st.w == null ? '' : Number(st.w) || st.w, st.r === '' || st.r == null ? '' : Number(st.r) || st.r, st.done ? '✓' : '', x.min || '', now, st.sec === '' || st.sec == null ? '' : Number(st.sec) || st.sec]);
         if (rows.length) {
           // 插在日期＋課表的正確位置（舊到新），不用整張排序
           const last2 = sh.getLastRow(), me = x.date + x.key;
