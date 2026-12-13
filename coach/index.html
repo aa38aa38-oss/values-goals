@@ -4079,6 +4079,8 @@
       + (wkFind(cur) ? '' : `<option selected>${esc(cur)}</option>`)
       + `<option value="__new">➕ 輸入新動作…</option></select>`;
   }
+  // 自動帶入的數字（上次紀錄、上一組）標 aw/ar；沒動過、也沒勾完成的組不會被儲存
+  const wkPre = p => { const w = p && p.w != null ? String(p.w) : '', r = p && p.r != null ? String(p.r) : ''; return { w, r, done: false, aw: w !== '', ar: r !== '' }; };
   const wkEstMin = ex => { const sec = ex.reduce((a, x) => a + x.sets.length * ((num(x.restSec) || 60) + 40), 0); return Math.max(5, Math.round(sec / 60 / 5) * 5); };
 
   let wkTimer = null, wkTimerLeft = 0, wkTimerOn = false, wkEdit = null, wkEdDay = 0, wkOpenHist = '', wkDelAsk = '', wkMsg = '';
@@ -4091,7 +4093,7 @@
     const prevMap = {}; if (prev) (prev.ex || []).forEach(x => { prevMap[x.name] = x.sets || []; });
     const ex = day.exercises.map(e => {
       const p = prevMap[e.name] || (saved ? [] : wkLastSets(e.name));
-      return Object.assign(wkClone(e), { sets: Array.from({ length: saved ? (p.length || e.sets) : e.sets }, (_, i) => ({ w: p[i] ? p[i].w ?? '' : '', r: p[i] ? p[i].r ?? '' : '', done: saved ? !!(p[i] && p[i].done) : false })) });
+      return Object.assign(wkClone(e), { sets: Array.from({ length: saved ? (p.length || e.sets) : e.sets }, (_, i) => (saved ? { w: p[i] ? p[i].w ?? '' : '', r: p[i] ? p[i].r ?? '' : '', done: !!(p[i] && p[i].done) } : wkPre(p[i]))) });
     });
     if (saved) (saved.ex || []).forEach(x => { if (!ex.some(e => e.name === x.name)) ex.push(Object.assign(wkClone(wkFind(x.name) || WK_CUSTOM(x.name)), { sets: wkClone(x.sets || []) })); });
     S.wkDraft = { key, date, where: (S.wkDraft && S.wkDraft.where) || 'gym', ex, min: saved && saved.min ? String(saved.min) : '', minTouched: !!(saved && saved.min) };
@@ -4147,8 +4149,8 @@
       ${bests[x.name] ? `<div class="wk-best">🏆 你的最佳：${bests[x.name].w} kg（${md(bests[x.name].date)}）</div>` : ''}
       ${x.sets.map((s, si) => `<div class="wk-set">
         <button type="button" class="wk-chk${s.done ? ' on' : ''}" onclick="App.wkDone(${ei},${si})" aria-pressed="${s.done}" aria-label="${esc(x.name)} 第 ${si + 1} 組完成">${s.done ? '✓' : si + 1}</button>
-        <input type="text" inputmode="decimal" value="${esc(s.w)}" placeholder="kg" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>kg ×</span>
-        <input type="text" inputmode="numeric" value="${esc(s.r)}" placeholder="次" aria-label="${esc(x.name)} 第 ${si + 1} 組次數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>下</span></div>`).join('')}
+        <input type="text" inputmode="decimal" id="wk-${ei}-${si}-w" value="${esc(s.w)}" placeholder="kg" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>kg ×</span>
+        <input type="text" inputmode="numeric" id="wk-${ei}-${si}-r" value="${esc(s.r)}" placeholder="次" aria-label="${esc(x.name)} 第 ${si + 1} 組次數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>下</span></div>`).join('')}
       <div class="wk-row2"><button type="button" class="wk-mini" onclick="App.wkSet(${ei},1)">＋ 加一組</button><button type="button" class="wk-mini" onclick="App.wkSet(${ei},-1)"${x.sets.length <= 1 ? ' disabled' : ''}>－ 減一組</button></div>
     </div>`).join('');
     return `<div class="card wk-rec" id="wk-rec">
@@ -4279,7 +4281,17 @@
     },
     wkDate(v) { const D = S.wkDraft; if (!D || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return; if (v > today()) v = today(); const where = D.where; wkStartDraft(D.key, v); S.wkDraft.where = where; persist(); renderWk(); },
     wkWhere(w) { if (!S.wkDraft) return; S.wkDraft.where = w; persist(); renderWk(); },
-    wkIn(ei, si, k, v) { const s = S.wkDraft && S.wkDraft.ex[ei] && S.wkDraft.ex[ei].sets[si]; if (!s) return; s[k] = v.trim(); persist(); },
+    wkIn(ei, si, k, v) {
+      const x = S.wkDraft && S.wkDraft.ex[ei], s = x && x.sets[si]; if (!s) return;
+      s[k] = v.trim(); s['a' + k] = false;
+      // 後面還沒勾、空白或是自動帶入的組，跟著先填上一樣的數字
+      for (let j = si + 1; j < x.sets.length; j++) {
+        const t = x.sets[j]; if (t.done || (t[k] !== '' && !t['a' + k])) continue;
+        t[k] = s[k]; t['a' + k] = s[k] !== '';
+        const el = $(`wk-${ei}-${j}-${k}`); if (el) el.value = t[k];
+      }
+      persist();
+    },
     wkDone(ei, si) {
       const s = S.wkDraft && S.wkDraft.ex[ei] && S.wkDraft.ex[ei].sets[si]; if (!s) return;
       s.done = !s.done; persist();
@@ -4288,7 +4300,7 @@
     },
     wkSet(ei, d) {
       const x = S.wkDraft && S.wkDraft.ex[ei]; if (!x) return;
-      if (d > 0 && x.sets.length < 20) { const last = x.sets[x.sets.length - 1] || {}; x.sets.push({ w: last.w || '', r: last.r || '', done: false }); }
+      if (d > 0 && x.sets.length < 20) { const last = x.sets[x.sets.length - 1] || {}; x.sets.push(wkPre(last)); }
       if (d < 0 && x.sets.length > 1) x.sets.pop();
       persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
     },
@@ -4302,13 +4314,13 @@
       if (D.ex.some(x => x.name === name)) { toast(`今天已經有「${name}」了`); return; }
       wkRemember(name);
       const last = wkLastSets(name);
-      D.ex.push(Object.assign(wkClone(wkFind(name) || WK_CUSTOM(name)), { sets: Array.from({ length: n }, (_, i) => ({ w: last[i] ? last[i].w ?? '' : '', r: last[i] ? last[i].r ?? '' : '', done: false })) }));
+      D.ex.push(Object.assign(wkClone(wkFind(name) || WK_CUSTOM(name)), { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) }));
       persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; toast(`已加入「${name}」（只加今天）`);
     },
     wkAddDay(k) {
       const D = S.wkDraft, day = wkDay(k); if (!D || !day) return;
       let n = 0;
-      day.exercises.forEach(e => { if (D.ex.some(x => x.name === e.name)) return; const last = wkLastSets(e.name); D.ex.push(Object.assign(wkClone(e), { sets: Array.from({ length: e.sets }, (_, i) => ({ w: last[i] ? last[i].w ?? '' : '', r: last[i] ? last[i].r ?? '' : '', done: false })) })); n++; });
+      day.exercises.forEach(e => { if (D.ex.some(x => x.name === e.name)) return; const last = wkLastSets(e.name); D.ex.push(Object.assign(wkClone(e), { sets: Array.from({ length: e.sets }, (_, i) => wkPre(last[i])) })); n++; });
       persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
       toast(n ? `已加入 DAY ${k} 的 ${n} 個動作` : `DAY ${k} 的動作今天都已經有了`);
     },
@@ -4321,7 +4333,7 @@
       if (D.ex.some((e, i) => i !== ei && e.name === name)) { toast(`今天已經有「${name}」了`); return back(); }
       const def = wkFind(name) || WK_CUSTOM(name), last = wkLastSets(name), n = x.sets.length;
       wkRemember(name);
-      D.ex[ei] = Object.assign(wkClone(def), { sets: Array.from({ length: n }, (_, i) => ({ w: last[i] ? last[i].w ?? '' : '', r: last[i] ? last[i].r ?? '' : '', done: false })) });
+      D.ex[ei] = Object.assign(wkClone(def), { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) });
       persist(); back(); toast(`今天改做「${name}」（只影響今天，不改課表）`);
     },
     wkMin(v) { if (!S.wkDraft) return; S.wkDraft.min = v; S.wkDraft.minTouched = true; persist(); },
@@ -4332,7 +4344,7 @@
     },
     wkSave() {
       const D = S.wkDraft; if (!D) return;
-      const ex = D.ex.map(x => ({ name: x.name, sets: x.sets.map(s => ({ w: String(s.w || '').trim(), r: String(s.r || '').trim(), done: !!s.done })).filter(s => s.done || s.w !== '' || s.r !== '') })).filter(x => x.sets.length);
+      const ex = D.ex.map(x => ({ name: x.name, sets: x.sets.map(s => ({ w: String(s.w || '').trim(), r: String(s.r || '').trim(), done: !!s.done })).filter((s, i) => { const o = x.sets[i]; return s.done || (s.w !== '' && !o.aw) || (s.r !== '' && !o.ar); }) })).filter(x => x.sets.length);
       if (!ex.length) { wkMsg = '先勾選或填入至少一組，再儲存。'; const m = $('wk-msg'); if (m) m.textContent = wkMsg; return; }
       const min = Math.min(600, Math.max(0, Math.round(num(D.minTouched ? D.min : wkEstMin(D.ex)) || 0)));
       if (!min && !confirm('沒有填分鐘數，這次不會放進運動紀錄（也不會算運動經驗值）。還是要儲存嗎？')) return;
@@ -6215,7 +6227,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-6';
+  const APP_VERSION = '2026.12.13-7';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
