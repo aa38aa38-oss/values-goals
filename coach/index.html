@@ -4134,6 +4134,7 @@
   }
   const wkPh = (x, si, k, def) => esc(wkHint(x, si, k) || def);
   // 勾完成時，空白的格子用灰字提示的數字
+  let wkTapEl = null;
   const D_next = ei => S.wkDraft && S.wkDraft.ex.slice(ei + 1).some(x => !x.done);
   function wkFillHint(x, si) { const s = x.sets[si]; ['w', 'r'].forEach(k => { if ((s[k] === '' || s[k] == null) && wkHint(x, si, k)) s[k] = wkHint(x, si, k); s['a' + k] = false; }); }
   const wkEstMin = ex => { const sec = ex.reduce((a, x) => a + x.sets.length * ((num(x.restSec) || 60) + 40), 0); return Math.max(5, Math.round(sec / 60 / 5) * 5); };
@@ -4205,8 +4206,8 @@
       ${bests[x.name] ? `<div class="wk-best">🏆 你的最佳：${bests[x.name].w} kg（${md(bests[x.name].date)}）</div>` : ''}
       ${x.sets.map((s, si) => `<div class="wk-set">
         <span class="wk-no">${si + 1}</span>
-        <input type="text" inputmode="decimal" id="wk-${ei}-${si}-w" value="${esc(s.w)}" placeholder="${wkPh(x, si, 'w', 'kg')}" onfocus="App.wkFocus(${ei},${si},'w',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>kg ×</span>
-        <input type="text" inputmode="numeric" id="wk-${ei}-${si}-r" value="${esc(s.r)}" placeholder="${wkPh(x, si, 'r', '次')}" onfocus="App.wkFocus(${ei},${si},'r',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組次數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>下</span></div>`).join('')}
+        <input type="text" inputmode="decimal" id="wk-${ei}-${si}-w" value="${esc(s.w)}" placeholder="${wkPh(x, si, 'w', 'kg')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${ei},${si},'w',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>kg ×</span>
+        <input type="text" inputmode="numeric" id="wk-${ei}-${si}-r" value="${esc(s.r)}" placeholder="${wkPh(x, si, 'r', '次')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${ei},${si},'r',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組次數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>下</span></div>`).join('')}
       <div class="wk-row2"><button type="button" class="wk-mini" onclick="App.wkSet(${ei},1)">＋ 加一組</button><button type="button" class="wk-mini" onclick="App.wkSet(${ei},-1)"${x.sets.length <= 1 ? ' disabled' : ''}>－ 減一組</button></div>
       <button type="button" class="wk-exdone${x.done ? ' on' : ''}" onclick="App.wkExDone(${ei})" aria-pressed="${!!x.done}">${x.done ? `✅ 完成了・記 ${x.sets.filter(st => st.done).length} 組（點一下可以取消）` : '✔️ 這個動作完成（只記有填的組）'}</button>
     </div>`).join('');
@@ -4355,11 +4356,11 @@
       <div class="wkq-timer${wkTimerOn && wkTimerLeft <= 0 ? ' up' : ''}" style="${wkTimerOn ? '' : 'display:none'}">⏱️ 休息 <b id="wkq-time">${wkTimerText()}</b><button type="button" onclick="App.wkQRest(0)">跳過</button><button type="button" onclick="App.wkQRest(30)">＋30 秒</button></div>
       <div class="wkq-field"><label>重量（kg）</label>
         <div class="wkq-row"><button type="button" onclick="App.wkQAdj('w',-2.5)">−2.5</button><button type="button" onclick="App.wkQAdj('w',-1)">−1</button>
-        <input type="text" inputmode="decimal" id="wkq-w" value="${esc(s.w)}" placeholder="${wkPh(x, st, 'w', '0')}" onfocus="App.wkFocus(${e},${st},'w',this)" oninput="App.wkIn(${e},${st},'w',this.value)">
+        <input type="text" inputmode="decimal" id="wkq-w" value="${esc(s.w)}" placeholder="${wkPh(x, st, 'w', '0')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${e},${st},'w',this)" oninput="App.wkIn(${e},${st},'w',this.value)">
         <button type="button" onclick="App.wkQAdj('w',1)">＋1</button><button type="button" onclick="App.wkQAdj('w',2.5)">＋2.5</button></div></div>
       <div class="wkq-field"><label>次數（下）</label>
         <div class="wkq-row"><button type="button" onclick="App.wkQAdj('r',-1)">−1</button>
-        <input type="text" inputmode="numeric" id="wkq-r" value="${esc(s.r)}" placeholder="${wkPh(x, st, 'r', '0')}" onfocus="App.wkFocus(${e},${st},'r',this)" oninput="App.wkIn(${e},${st},'r',this.value)">
+        <input type="text" inputmode="numeric" id="wkq-r" value="${esc(s.r)}" placeholder="${wkPh(x, st, 'r', '0')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${e},${st},'r',this)" oninput="App.wkIn(${e},${st},'r',this.value)">
         <button type="button" onclick="App.wkQAdj('r',1)">＋1</button></div></div>
       ${x.cue ? `<div class="wkq-cue">💡 ${esc(x.cue)}</div>` : ''}
       <div class="wkq-bottom">
@@ -4412,8 +4413,11 @@
       persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
     },
     // 點進空白格：把灰字提示變成真的數字（黑字），並全選方便直接改
+    wkTap(el) { wkTapEl = el; },
     wkFocus(ei, si, k, el) {
       const x = S.wkDraft && S.wkDraft.ex[ei]; if (!x || !x.sets[si]) return;
+      // 只有自己用手指點的格子才帶入；用鍵盤上的 ∧∨ 跳格經過時不會自動填
+      const tapped = wkTapEl === el; wkTapEl = null; if (!tapped) return;
       const st = x.sets[si]; if (st['a' + k] && !st.done) { st[k] = ''; st['a' + k] = false; el.value = ''; }
       if (el.value === '') { const h = wkHintDeep(x, si, k); if (h) { el.value = h; App.wkIn(ei, si, k, h); } }
       const sel = () => { try { el.setSelectionRange(0, el.value.length); } catch (e) {} };
@@ -6392,7 +6396,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-13';
+  const APP_VERSION = '2026.12.13-14';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
