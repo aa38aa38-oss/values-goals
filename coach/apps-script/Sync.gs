@@ -227,6 +227,7 @@ function gameList_() {
 }
 
 // ---------- 重訓計畫（「重訓紀錄」分頁，一組一列） ----------
+// key：A–D 課表，X＝自選組合
 // sessions: [{ date, key, title, min, removed, sets: [{ exercise, set, w, r, done }] }]
 // 同一天同一課表會先刪掉舊的列再寫入（和遊戲裡「重存覆蓋」一樣）；removed=true 只刪不寫
 const WK_SHEET = '重訓紀錄';
@@ -242,7 +243,7 @@ function saveWorkouts_(sessions) {
   try {
     const sh = wkSheet_(), done = [];
     sessions.forEach(x => {
-      if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.date) || !/^[A-D]$/.test(x.key)) return;
+      if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.date) || !/^[A-DX]$/.test(x.key)) return;
       const last = sh.getLastRow();
       if (last > 1) {
         const v = sh.getRange(2, 1, last - 1, 2).getDisplayValues();
