@@ -4104,9 +4104,7 @@
     return `<div class="card wk-hero">
       <div class="wk-hero-top"><span>本週已完成 <b>${done.size}</b> / 4 天</span><span class="wk-badges">${badges}</span></div>
       <div class="wk-small">${small}</div><div class="wk-big">${big}</div><div class="wk-sub">${sub}</div>
-      ${S.wkDraft ? `<button type="button" class="btn" onclick="App.wkOpen('${S.wkDraft.key}', true)">📝 繼續記錄 DAY ${S.wkDraft.key}${S.wkDraft.date !== today() ? `（${md(S.wkDraft.date)}）` : ''}</button>`
-        : `<button type="button" class="btn" onclick="App.wkOpen('${btnKey}')">🏋️ ${btnTxt}</button>`}
-      <div class="wk-pickday"><span>${S.wkDraft ? '改開別課' : '想練別的'}：</span>${wkPlan().map(d => `<button type="button" class="${S.wkDraft && S.wkDraft.key === d.key ? 'on' : ''}" onclick="App.wkOpen('${d.key}')"><b>${d.key}</b>${esc(d.title)}</button>`).join('')}</div>
+      <div class="wk-pickday"><span>開始訓練：</span>${wkPlan().map(d => `<button type="button" class="${(S.wkDraft ? S.wkDraft.key : btnKey) === d.key ? 'on' : ''}" onclick="App.wkOpen('${d.key}'${S.wkDraft && S.wkDraft.key === d.key ? ', true' : ''})"><b>${d.key}</b>${esc(d.title)}</button>`).join('')}</div>
       <div class="wk-steps">👣 每天走 ${wkStepsGoal().toLocaleString()} 步 · 維持動態生活（重訓日、有氧日、休息日都算）</div>
     </div>`;
   }
@@ -6200,7 +6198,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-4';
+  const APP_VERSION = '2026.12.13-5';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
