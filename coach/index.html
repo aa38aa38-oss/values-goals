@@ -4126,6 +4126,12 @@
     if (prev && prev[k] !== '' && prev[k] != null) return String(prev[k]);
     return (s && s['h' + k]) || '';
   }
+  // 點進格子時用：灰字提示；沒有的話往上找最近一組有填的數字（跳過中間沒填的組）
+  function wkHintDeep(x, si, k) {
+    const h = wkHint(x, si, k); if (h) return h;
+    for (let j = si - 1; j >= 0; j--) { const v = x.sets[j][k]; if (v !== '' && v != null) return String(v); }
+    return '';
+  }
   const wkPh = (x, si, k, def) => esc(wkHint(x, si, k) || def);
   // 勾完成時，空白的格子用灰字提示的數字
   const D_next = ei => S.wkDraft && S.wkDraft.ex.slice(ei + 1).some(x => !x.done);
@@ -4408,7 +4414,7 @@
     wkFocus(ei, si, k, el) {
       const x = S.wkDraft && S.wkDraft.ex[ei]; if (!x || !x.sets[si]) return;
       const st = x.sets[si]; if (st['a' + k] && !st.done) { st[k] = ''; st['a' + k] = false; el.value = ''; }
-      if (el.value === '') { const h = wkHint(x, si, k); if (h) { el.value = h; App.wkIn(ei, si, k, h); } }
+      if (el.value === '') { const h = wkHintDeep(x, si, k); if (h) { el.value = h; App.wkIn(ei, si, k, h); } }
       const sel = () => { try { el.setSelectionRange(0, el.value.length); } catch (e) {} };
       sel(); setTimeout(sel, 0);
     },
@@ -6385,7 +6391,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-11';
+  const APP_VERSION = '2026.12.13-12';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
