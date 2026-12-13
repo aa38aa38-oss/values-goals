@@ -380,6 +380,40 @@
   .wk-ed-bar b { flex: 1; }
   .wk-ed-bar button { border: 1.5px solid var(--line); background: #fff; border-radius: 8px; min-width: 34px; height: 32px; font: inherit; }
   .wk-ed-bar button:disabled { opacity: .35; }
+  /* ⚡ 快速登記模式 */
+  .wkq { position: fixed; inset: 0; z-index: 950; background: var(--bg); display: none; overflow-y: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .wkq.show { display: block; }
+  .wkq input { -webkit-user-select: text; user-select: text; }
+  .wkq-box { max-width: 520px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .wkq-top { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+  .wkq-top span { flex: 1; }
+  .wkq-top b { color: var(--primary); }
+  .wkq-top button { border: none; background: var(--card); box-shadow: var(--shadow); border-radius: 12px; min-width: 44px; height: 44px; font: inherit; font-size: 1.05rem; }
+  .wkq-top button:disabled { opacity: .35; }
+  .wkq-ex { font-size: 1.6rem; font-weight: 900; line-height: 1.2; }
+  .wkq-ex small { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); margin-top: 4px; }
+  .wkq-ex .wkq-best { color: #b27a00; }
+  .wkq-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+  .wkq-dots button { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); background: #fff; font: inherit; font-weight: 800; color: var(--muted); }
+  .wkq-dots button.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .wkq-dots button.cur { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); color: var(--primary); }
+  .wkq-dots button.ok.cur { color: #fff; }
+  .wkq-timer { display: flex; align-items: center; gap: 8px; background: var(--ok-soft); color: #2d7a4f; border-radius: 16px; padding: 10px 12px; font-weight: 800; }
+  .wkq-timer b { font-size: 1.9rem; flex: 1; font-variant-numeric: tabular-nums; }
+  .wkq-timer.up { background: var(--primary-soft); color: var(--primary); }
+  .wkq-timer button { border: none; background: #fff; border-radius: 10px; font: inherit; font-weight: 700; padding: 8px 10px; min-height: 40px; }
+  .wkq-field { background: var(--card); border-radius: 18px; padding: 10px; box-shadow: var(--shadow); }
+  .wkq-field label { font-size: .8rem; font-weight: 800; color: var(--muted); }
+  .wkq-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .wkq-row button { flex: none; min-width: 52px; height: 56px; border: 1.5px solid var(--line); background: #fffaf2; border-radius: 14px; font: inherit; font-size: 1rem; font-weight: 800; color: var(--ink); touch-action: manipulation; }
+  .wkq .wkq-row input { flex: 1; min-width: 0; height: 64px; font-size: 2rem !important; font-weight: 900; text-align: center; padding: 0; }
+  .wkq-cue { font-size: .82rem; line-height: 1.5; background: #fffaf2; border-radius: 12px; padding: 8px 10px; }
+  .wkq-bottom { margin-top: auto; }
+  .btn.wkq-done { font-size: 1.25rem; padding: 18px; }
+  .btn.wkq-done.undo { background: var(--primary-soft); color: var(--primary); }
+  .btn.wkq-open { background: #4a6fd6; margin: 4px 0 10px; }
+  .wk-gs-note { background: #fff4d6; border: 1.5px solid var(--gold); border-radius: 14px; padding: 10px; font-size: .82rem; line-height: 1.5; margin: 8px 0; }
+  .wk-gs-note small { display: block; color: var(--muted); margin: 4px 0 6px; }
   /* 小遊戲／健身房：長按不要跳出文字選取、放大鏡、拷貝選單 */
   #games, #games *, #gym, #gym * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #games canvas, #games button { touch-action: none; }
@@ -1371,6 +1405,7 @@
 </nav>
 <div class="toast" id="toast"></div>
 <div id="exp-gain"><div class="stars">✨⭐✨</div><div class="big" id="eg-big">+0 EXP</div><div class="disc" id="eg-disc" style="display:none"></div><div class="why" id="eg-why"></div></div>
+<div id="wk-quick" class="wkq" aria-live="polite"></div>
 <div class="overlay" id="games" onclick="if(event.target===this)App.closeGames()"><div class="ov-box">
   <div class="ov-head"><h2 id="mg-title">🎮 和教練玩</h2><button onclick="App.closeGames()" aria-label="關閉">✕</button></div>
   <div class="mg-coach" id="mg-coach"></div>
@@ -4156,6 +4191,8 @@
     return `<div class="card wk-rec" id="wk-rec">
       <h2><span>📝 ${D.key === 'X' ? '🧩' : 'DAY ' + D.key} · ${esc(day.title)}</span><button type="button" class="wk-x" onclick="App.wkClose()" aria-label="關閉">✕</button></h2>
       <p class="muted wk-p">已完成 ${fin} / ${total} 組 · 重量和次數會自動帶入上次的紀錄</p>
+      ${D.ex.length ? `<button type="button" class="btn wkq-open" onclick="App.wkQ()">⚡ 快速登記模式<small class="btn-sub">一次只看一組・大按鈕加減重量次數・按完成自動計時、跳下一組</small></button>` : ''}
+      ${wkGsNote()}
       <div class="wk-line"><label>📅 日期</label><input type="date" value="${D.date}" max="${today()}" onchange="App.wkDate(this.value)"></div>
       <div class="wk-seg2"><button type="button" class="${D.where !== 'home' ? 'on' : ''}" aria-pressed="${D.where !== 'home'}" onclick="App.wkWhere('gym')">🏋️ 健身房</button><button type="button" class="${D.where === 'home' ? 'on' : ''}" aria-pressed="${D.where === 'home'}" onclick="App.wkWhere('home')">🏠 在家</button></div>
       <div class="wk-timer"><span>⏱️ 休息</span>${[60, 90, 120, 180].map(s => `<button type="button" onclick="App.wkTimer(${s})">${s}</button>`).join('')}
@@ -4217,7 +4254,7 @@
   function wkSyncBox() {
     const pend = Object.keys(S.wkSync || {}).length;
     const msg = wkSyncMsg || (!cloudOn() ? '還沒設定雲端（設定頁的 Apps Script 網址和暗號），先存在手機裡。' : pend ? `有 ${pend} 次訓練還沒同步到試算表` : '✅ 都已同步到試算表的「重訓紀錄」分頁');
-    return `<div class="sync-box" style="margin-top:12px">
+    return `${wkGsNote()}<div class="sync-box" style="margin-top:12px">
       <button type="button" class="btn secondary" onclick="App.wkSync()"${wkSyncBusy ? ' disabled' : ''}>☁️ 同步到記帳試算表（重訓紀錄）</button>
       <div class="sync-status ${wkSyncMsg ? wkSyncCls : pend && cloudOn() ? 'err' : ''}" id="wk-sync-status">${esc(msg)}</div>
       ${S.wkSheetLink ? `<a class="btn ghost" style="text-align:center;text-decoration:none" href="${esc(S.wkSheetLink)}" target="_blank" rel="noopener">📄 打開「重訓紀錄」分頁</a>` : ''}
@@ -4242,6 +4279,7 @@
         const data = await cloudCall('saveWorkouts', { sessions });
         (data.done || []).forEach(k => { if (S.wkSync) delete S.wkSync[k]; n++; });
         if (data.link) S.wkSheetLink = data.link;
+        S.gsVer = data.v || 1;
         persist();
       }
       wkSyncMsg = `✅ 已同步 ${n} 次訓練到「重訓紀錄」分頁`; wkSyncCls = 'ok';
@@ -4253,8 +4291,10 @@
     } finally { wkSyncBusy = false; renderWk(); }
   }
   function renderWk() {
+    if (wkqOn && !S.wkDraft) { wkqOn = false; wkqRender(); }
     const v = $('view-exercise'); if (!v) return;
     const on = S.exMode === 'plan';
+    if (on && cloudOn() && (S.gsVer || 0) < WK_GS_NEED && S.gsCheckedAt !== today()) { S.gsCheckedAt = today(); wkGsCheck(false); }
     v.classList.toggle('wk-on', on);
     $('exm-log').classList.toggle('on', !on); $('exm-plan').classList.toggle('on', on);
     if (!on) return;
@@ -4263,6 +4303,62 @@
   function wkStopTimer() { clearInterval(wkTimer); wkTimer = null; wkTimerOn = false; wkTimerLeft = 0; }
   function wkTick() {
     const el = $('wk-time'); if (el) { el.textContent = wkTimerText(); el.classList.toggle('up', wkTimerOn && wkTimerLeft <= 0); }
+    const q = $('wkq-time'); if (q) { q.textContent = wkTimerText(); q.parentNode.classList.toggle('up', wkTimerOn && wkTimerLeft <= 0); q.parentNode.style.display = wkTimerOn ? '' : 'none'; }
+  }
+  // ---- ⚡ 快速登記模式（全螢幕，一次一組） ----
+  let wkqOn = false;
+  function wkqPos() {
+    const D = S.wkDraft; if (!D || !D.ex.length) return null;
+    let e = Math.min(D.qe || 0, D.ex.length - 1); let st = Math.min(D.qs || 0, D.ex[e].sets.length - 1);
+    D.qe = e; D.qs = st; return { D, e, st, x: D.ex[e], s: D.ex[e].sets[st] };
+  }
+  function wkqNextUndone(D, e, st) {
+    for (let i = e; i < D.ex.length; i++) for (let j = i === e ? st + 1 : 0; j < D.ex[i].sets.length; j++) if (!D.ex[i].sets[j].done) return [i, j];
+    for (let i = 0; i < D.ex.length; i++) for (let j = 0; j < D.ex[i].sets.length; j++) if (!D.ex[i].sets[j].done) return [i, j];
+    return null;
+  }
+  function wkqRender() {
+    const el = $('wk-quick'); if (!el) return;
+    const P = wkqOn && wkqPos();
+    el.classList.toggle('show', !!P);
+    if (!P) { el.innerHTML = ''; return; }
+    const { D, e, st, x, s } = P, total = D.ex.reduce((a, y) => a + y.sets.length, 0), fin = D.ex.reduce((a, y) => a + y.sets.filter(z => z.done).length, 0);
+    const best = wkBests()[x.name], allDone = fin === total;
+    const dots = x.sets.map((z, j) => `<button type="button" class="${z.done ? 'ok' : ''}${j === st ? ' cur' : ''}" onclick="App.wkQGo(${e},${j})">${z.done ? '✓' : j + 1}</button>`).join('');
+    el.innerHTML = `<div class="wkq-box">
+      <div class="wkq-top"><button type="button" onclick="App.wkQ(false)" aria-label="回到清單">✕</button><span>${D.key === 'X' ? '🧩 自選' : 'DAY ' + D.key}・已完成 <b>${fin}</b> / ${total} 組</span><button type="button" onclick="App.wkQGo(${e - 1},0)"${e === 0 ? ' disabled' : ''} aria-label="上一個動作">⏮</button><button type="button" onclick="App.wkQGo(${e + 1},0)"${e === D.ex.length - 1 ? ' disabled' : ''} aria-label="下一個動作">⏭</button></div>
+      <div class="wkq-ex">${esc(x.name)}<small>動作 ${e + 1} / ${D.ex.length}・目標 ${esc(x.reps)}・休息 ${x.restSec} 秒</small>${best ? `<small class="wkq-best">🏆 最佳 ${best.w} kg</small>` : ''}</div>
+      <div class="wkq-dots">${dots}</div>
+      <div class="wkq-timer${wkTimerOn && wkTimerLeft <= 0 ? ' up' : ''}" style="${wkTimerOn ? '' : 'display:none'}">⏱️ 休息 <b id="wkq-time">${wkTimerText()}</b><button type="button" onclick="App.wkQRest(0)">跳過</button><button type="button" onclick="App.wkQRest(30)">＋30 秒</button></div>
+      <div class="wkq-field"><label>重量（kg）</label>
+        <div class="wkq-row"><button type="button" onclick="App.wkQAdj('w',-2.5)">−2.5</button><button type="button" onclick="App.wkQAdj('w',-1)">−1</button>
+        <input type="text" inputmode="decimal" id="wkq-w" value="${esc(s.w)}" placeholder="0" onfocus="this.select()" oninput="App.wkIn(${e},${st},'w',this.value)">
+        <button type="button" onclick="App.wkQAdj('w',1)">＋1</button><button type="button" onclick="App.wkQAdj('w',2.5)">＋2.5</button></div></div>
+      <div class="wkq-field"><label>次數（下）</label>
+        <div class="wkq-row"><button type="button" onclick="App.wkQAdj('r',-1)">−1</button>
+        <input type="text" inputmode="numeric" id="wkq-r" value="${esc(s.r)}" placeholder="0" onfocus="this.select()" oninput="App.wkIn(${e},${st},'r',this.value)">
+        <button type="button" onclick="App.wkQAdj('r',1)">＋1</button></div></div>
+      ${x.cue ? `<div class="wkq-cue">💡 ${esc(x.cue)}</div>` : ''}
+      <div class="wkq-bottom">
+        <button type="button" class="btn wkq-done${s.done ? ' undo' : ''}" onclick="App.wkQDone()">${s.done ? `↩️ 取消第 ${st + 1} 組的完成` : `✓ 完成第 ${st + 1} 組`}</button>
+        ${allDone ? '<button type="button" class="btn gold" onclick="App.wkQSave()">💾 全部完成！儲存這次訓練</button>' : `<button type="button" class="btn ghost" onclick="App.wkQ(false)">📋 回到清單（${fin ? '可以在那邊儲存' : '看全部動作'}）</button>`}
+      </div></div>`;
+  }
+  // ---- 提醒更新 Apps Script（Sync.gs）----
+  const WK_GS_NEED = 2; // Sync.gs 的 SYNC_VER 至少要這個版本
+  function wkGsNote() {
+    if (!cloudOn() || (S.gsVer || 0) >= WK_GS_NEED) return '';
+    return `<div class="wk-gs-note">⚠️ <b>提醒：Apps Script 的 Sync.gs 還沒更新</b>，重訓紀錄（尤其🧩自選）可能同步不到試算表。<br>
+      <small>更新方法：試算表 → 擴充功能 → Apps Script → 把 Sync 換成 GitHub 上 coach/apps-script/Sync.gs 的新版 → 💾 → 部署 → 管理部署作業 → ✏️ 編輯 → 新版本 → 部署</small>
+      <button type="button" class="wk-mini" onclick="App.wkGsCheck(true)">我更新好了，檢查一下</button></div>`;
+  }
+  async function wkGsCheck(manual) {
+    if (!cloudOn()) return;
+    try { const d = await cloudCall('ping'); S.gsVer = d.v || 1; S.gsCheckedAt = today(); persist(); }
+    catch (e) { if (manual) toast('☁️ 連不上 Apps Script：' + e.message); return; }
+    if (manual) toast(S.gsVer >= WK_GS_NEED ? '✅ Sync.gs 已經是新版了！' : '⚠️ 還是舊版：記得「編輯」原本的部署並選「新版本」');
+    if (S.gsVer >= WK_GS_NEED && Object.keys(S.wkSync || {}).length) wkCloud(false);
+    renderWk();
   }
   const wkScroll = id => setTimeout(() => { const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   const WK_API = {
@@ -4336,6 +4432,37 @@
       D.ex[ei] = Object.assign(wkClone(def), { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) });
       persist(); back(); toast(`今天改做「${name}」（只影響今天，不改課表）`);
     },
+    wkQ(on) {
+      if (on === false) { wkqOn = false; wkqRender(); renderWk(); setTimeout(() => { const el = $('wk-rec'); if (el) el.scrollIntoView({ block: 'start' }); }, 30); return; }
+      const D = S.wkDraft; if (!D || !D.ex.length) return;
+      const cur = D.ex[D.qe || 0] && D.ex[D.qe || 0].sets[D.qs || 0];
+      if (!cur || cur.done) { const n = wkqNextUndone(D, D.qe || 0, -1); if (n) { D.qe = n[0]; D.qs = n[1]; } }
+      wkqOn = true; persist(); wkqRender();
+    },
+    wkQGo(e, st) { const D = S.wkDraft; if (!D || e < 0 || e >= D.ex.length) return; D.qe = e; D.qs = Math.max(0, Math.min(st, D.ex[e].sets.length - 1)); persist(); wkqRender(); },
+    wkQAdj(k, d) {
+      const P = wkqPos(); if (!P) return;
+      const cur = num(P.s[k]) || 0, v = Math.max(0, Math.round((cur + d) * 100) / 100);
+      App.wkIn(P.e, P.st, k, String(v)); wkqRender();
+    },
+    wkQDone() {
+      const P = wkqPos(); if (!P) return;
+      const { D, e, st, s, x } = P;
+      if (s.done) { s.done = false; persist(); wkqRender(); return; }
+      ['w', 'r'].forEach(k => { if (s['a' + k]) App.wkIn(e, st, k, s[k]); });
+      s.done = true;
+      const n = wkqNextUndone(D, e, st);
+      if (n) { D.qe = n[0]; D.qs = n[1]; }
+      persist();
+      const r = num(x.restSec); if (n && r > 0) App.wkTimer(r, true); else wkStopTimer();
+      try { navigator.vibrate && navigator.vibrate(40); } catch (err) {}
+      wkqRender();
+      if (!n) toast('🎉 全部組數都完成了！記得按儲存');
+      else if (n[0] !== e) toast(`下一個動作：${D.ex[n[0]].name}`);
+    },
+    wkQRest(sec) { if (!sec) { wkStopTimer(); wkqRender(); return; } wkTimerLeft += sec; wkTick(); },
+    wkQSave() { wkqOn = false; wkqRender(); App.wkSave(); },
+    wkGsCheck(m) { wkGsCheck(m); },
     wkMin(v) { if (!S.wkDraft) return; S.wkDraft.min = v; S.wkDraft.minTouched = true; persist(); },
     wkTimer(s, quiet) {
       wkStopTimer();
@@ -6227,7 +6354,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-7';
+  const APP_VERSION = '2026.12.13-8';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
