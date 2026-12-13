@@ -365,7 +365,9 @@
   .wk-stats small { font-size: .7rem; color: var(--muted); }
   .wk-h3 { font-size: .92rem; margin: 14px 0 6px; }
   .wk-best-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }
+  .wk-best-row { align-items: center; }
   .wk-best-row small { color: var(--muted); }
+  .wk-best-del { min-width: 30px; height: 30px; margin-left: 8px; font-size: .8rem; }
   .wk-h { border-bottom: 1px dashed var(--line); }
   .wk-h-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
   .wk-h-row .k { font-size: 1.5rem; font-weight: 900; color: var(--primary); width: 26px; text-align: center; }
@@ -4134,7 +4136,7 @@
   }
   const wkPh = (x, si, k, def) => esc(wkHint(x, si, k) || def);
   // 勾完成時，空白的格子用灰字提示的數字
-  let wkTapEl = null;
+  let wkTapEl = null, wkBestList = [], wkBestAskName = '';
   const D_next = ei => S.wkDraft && S.wkDraft.ex.slice(ei + 1).some(x => !x.done);
   function wkFillHint(x, si) { const s = x.sets[si]; ['w', 'r'].forEach(k => { if ((s[k] === '' || s[k] == null) && wkHint(x, si, k)) s[k] = wkHint(x, si, k); s['a' + k] = false; }); }
   const wkEstMin = ex => { const sec = ex.reduce((a, x) => a + x.sets.length * ((num(x.restSec) || 60) + 40), 0); return Math.max(5, Math.round(sec / 60 / 5) * 5); };
@@ -4256,7 +4258,10 @@
   function wkLogHTML() {
     const all = wkAllSessions();
     if (!all.length) return `<div class="card"><h2>📈 進度與紀錄</h2><div class="wk-empty">還沒有任何紀錄<br><small>完成第一次訓練並儲存之後，你的次數、最佳重量和歷史都會出現在這裡。</small></div>${Object.keys(S.wkSync || {}).length ? wkSyncBox() : ''}</div>`;
-    const bests = wkBests(), bl = Object.entries(bests).sort((a, b) => b[1].w - a[1].w);
+    const bests = wkBests(), hide = S.wkBestHide || {};
+    // 隱藏的項目：之後有更新的訓練用到這個動作才會再出現
+    const bl = Object.entries(bests).filter(([n]) => !hide[n] || all.some(x => (x.s.at || '') > hide[n] && (x.s.ex || []).some(e => e.name === n))).sort((a, b) => b[1].w - a[1].w);
+    wkBestList = bl.map(x => x[0]);
     const mon = mondayOf(today()), wk = all.filter(x => x.date >= mon).length;
     const hist = all.map(({ date, key, s }) => {
       const id = date + key, n = (s.ex || []).reduce((a, x) => a + (x.sets || []).filter(st => st.done).length, 0), d = wkDay(key);
@@ -4268,7 +4273,10 @@
     return `<div class="card"><h2>📈 進度與紀錄</h2>
       <div class="wk-stats"><div><b>${all.length}</b><small>總訓練次數</small></div><div><b>${wk}</b><small>本週次數</small></div><div><b>${bl.length}</b><small>有最佳紀錄的動作</small></div></div>
       <h3 class="wk-h3">🏆 個人最佳（單組最重）</h3>
-      ${bl.length ? bl.map(([n, b]) => `<div class="wk-best-row"><span>${esc(n)}</span><span><b>${b.w} kg</b> <small>${md(b.date)}</small></span></div>`).join('') : '<p class="muted wk-p">勾選完成、有填重量的組才會算進最佳。</p>'}
+      ${bl.length ? bl.map(([n, b], i) => `<div class="wk-best-row"><span>${esc(n)}</span><span><b>${b.w} kg</b> <small>${md(b.date)}</small><button type="button" class="wk-x wk-best-del" onclick="App.wkBestAsk(${i})" aria-label="刪除${esc(n)}">🗑️</button></span></div>
+        ${wkBestAskName === n ? `<div class="wk-del">要怎麼刪除「${esc(n)}」？
+          <div class="wk-row2" style="flex-wrap:wrap"><button type="button" class="wk-mini" onclick="App.wkBestHide(${i})">只從最佳清單移除</button><button type="button" class="wk-mini danger" onclick="App.wkBestPurge(${i})">連歷史紀錄裡這個動作一起刪</button><button type="button" class="wk-mini" onclick="App.wkBestAsk(-1)">取消</button></div>
+          <small class="muted">「只從清單移除」：歷史不動，之後再練這個動作會重新出現。「連歷史一起刪」：每次訓練裡這個動作的組數都刪掉（也會同步刪試算表）。</small></div>` : ''}`).join('') : '<p class="muted wk-p">有填重量的組才會算進最佳。</p>'}
       <h3 class="wk-h3">🗂️ 歷史紀錄</h3>${hist}${wkSyncBox()}</div>`;
   }
   // ---- 同步到「記帳」試算表的「重訓紀錄」分頁（Sync.gs 的 saveWorkouts） ----
@@ -4414,6 +4422,30 @@
     },
     // 點進空白格：把灰字提示變成真的數字（黑字），並全選方便直接改
     wkTap(el) { wkTapEl = el; },
+    wkBestAsk(i) { wkBestAskName = i >= 0 ? wkBestList[i] || '' : ''; const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; },
+    wkBestHide(i) {
+      const n = wkBestList[i]; if (!n) return;
+      S.wkBestHide = S.wkBestHide || {}; S.wkBestHide[n] = new Date().toISOString();
+      wkBestAskName = ''; persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; toast(`已從最佳清單移除「${n}」`);
+    },
+    wkBestPurge(i) {
+      const n = wkBestList[i]; if (!n || !confirm(`確定把歷史紀錄裡所有「${n}」都刪掉？刪了就救不回來。`)) return;
+      const dates = new Set(); let cnt = 0;
+      Object.keys(S.workouts || {}).forEach(d => {
+        const w = S.workouts[d];
+        Object.keys(w).forEach(k => {
+          const before = (w[k].ex || []).length; w[k].ex = (w[k].ex || []).filter(e => e.name !== n);
+          if (w[k].ex.length === before) return;
+          cnt++; dates.add(d); wkQueue(d, k);
+          if (!w[k].ex.length) { delete w[k]; const arr = (S.exercises || {})[d]; if (arr) { const j = arr.findIndex(x => x.id === 'wk-' + k); if (j >= 0) arr.splice(j, 1); if (!arr.length) delete S.exercises[d]; syncExToRecord(d); } }
+        });
+        if (!Object.keys(w).length) delete S.workouts[d];
+      });
+      if (S.wkBestHide) delete S.wkBestHide[n];
+      wkBestAskName = ''; persist(); refreshStats(); renderWk();
+      if (dates.size) { cloudPush([...dates]); wkCloud(false); }
+      toast(cnt ? `已刪除 ${cnt} 次訓練裡的「${n}」` : '沒有找到要刪的紀錄');
+    },
     wkFocus(ei, si, k, el) {
       const x = S.wkDraft && S.wkDraft.ex[ei]; if (!x || !x.sets[si]) return;
       // 只有自己用手指點的格子才帶入；用鍵盤上的 ∧∨ 跳格經過時不會自動填
@@ -6396,7 +6428,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-14';
+  const APP_VERSION = '2026.12.13-15';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
