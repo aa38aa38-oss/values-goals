@@ -300,6 +300,10 @@
   .wk-small { margin-top: 12px; font-size: .8rem; color: var(--muted); font-weight: 700; }
   .wk-big { font-size: 1.5rem; font-weight: 900; margin: 2px 0 4px; }
   .wk-sub { font-size: .86rem; color: var(--ink); opacity: .85; margin-bottom: 10px; line-height: 1.5; }
+  .wk-pickday { display: flex; align-items: center; gap: 5px; margin-top: 8px; font-size: .74rem; color: var(--muted); font-weight: 700; }
+  .wk-pickday button { flex: 1; min-width: 0; border: 1.5px solid var(--line); background: #fff; border-radius: 10px; font: inherit; font-size: .64rem; color: var(--ink); padding: 5px 2px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wk-pickday button b { display: block; font-size: .95rem; color: var(--primary); }
+  .wk-pickday button.on { border-color: var(--primary); background: var(--primary-soft); }
   .wk-steps, .wk-stepbar { margin-top: 10px; background: var(--ok-soft); color: #2d7a4f; border-radius: 12px; padding: 8px 10px; font-size: .8rem; line-height: 1.45; }
   .wk-p { font-size: .8rem; margin: 4px 0 8px; line-height: 1.5; }
   .wk-tag { font-size: .7rem; font-weight: 700; background: var(--primary-soft); color: var(--primary); border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
@@ -4100,7 +4104,9 @@
     return `<div class="card wk-hero">
       <div class="wk-hero-top"><span>本週已完成 <b>${done.size}</b> / 4 天</span><span class="wk-badges">${badges}</span></div>
       <div class="wk-small">${small}</div><div class="wk-big">${big}</div><div class="wk-sub">${sub}</div>
-      <button type="button" class="btn" onclick="App.wkOpen('${btnKey}')">🏋️ ${btnTxt}</button>
+      ${S.wkDraft ? `<button type="button" class="btn" onclick="App.wkOpen('${S.wkDraft.key}', true)">📝 繼續記錄 DAY ${S.wkDraft.key}${S.wkDraft.date !== today() ? `（${md(S.wkDraft.date)}）` : ''}</button>`
+        : `<button type="button" class="btn" onclick="App.wkOpen('${btnKey}')">🏋️ ${btnTxt}</button>`}
+      <div class="wk-pickday"><span>${S.wkDraft ? '改開別課' : '想練別的'}：</span>${wkPlan().map(d => `<button type="button" class="${S.wkDraft && S.wkDraft.key === d.key ? 'on' : ''}" onclick="App.wkOpen('${d.key}')"><b>${d.key}</b>${esc(d.title)}</button>`).join('')}</div>
       <div class="wk-steps">👣 每天走 ${wkStepsGoal().toLocaleString()} 步 · 維持動態生活（重訓日、有氧日、休息日都算）</div>
     </div>`;
   }
@@ -4254,9 +4260,9 @@
   const wkScroll = id => setTimeout(() => { const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   const WK_API = {
     exMode(m) { S.exMode = m === 'plan' ? 'plan' : 'log'; persist(); renderWk(); if (S.exMode === 'log') { sheetRestHome(); fillForm(); renderExWeek(); } $('scroller').scrollTo(0, 0); },
-    wkOpen(k) {
+    wkOpen(k, cont) {
       const D = S.wkDraft;
-      if (!(D && D.key === k && D.date === today())) {
+      if (!(cont && D) && !(D && D.key === k && D.date === today())) {
         if (D && D.ex.some(x => x.sets.some(s => s.done)) && !confirm(`DAY ${D.key} 還有沒儲存的紀錄，要放棄它改開 DAY ${k} 嗎？`)) return;
         wkStartDraft(k, today());
       }
@@ -6194,7 +6200,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-3';
+  const APP_VERSION = '2026.12.13-4';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
