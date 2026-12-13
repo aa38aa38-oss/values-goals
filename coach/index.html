@@ -4114,8 +4114,17 @@
       + (wkFind(cur) ? '' : `<option selected>${esc(cur)}</option>`)
       + `<option value="__new">➕ 輸入新動作…</option></select>`;
   }
-  // 自動帶入的數字（上次紀錄、上一組）標 aw/ar；沒動過、也沒勾完成的組不會被儲存
-  const wkPre = p => { const w = p && p.w != null ? String(p.w) : '', r = p && p.r != null ? String(p.r) : ''; return { w, r, done: false, aw: w !== '', ar: r !== '' }; };
+  // 上次紀錄只當灰字提示（hw/hr），不直接填進去
+  const wkPre = p => ({ w: '', r: '', done: false, hw: p && p.w != null ? String(p.w) : '', hr: p && p.r != null ? String(p.r) : '' });
+  // 灰字提示：先看上一組自己填的數字（只影響緊接的下一組），沒有就看上次紀錄
+  function wkHint(x, si, k) {
+    const s = x.sets[si], prev = si > 0 ? x.sets[si - 1] : null;
+    if (prev && prev[k] !== '' && prev[k] != null && !prev['a' + k]) return String(prev[k]);
+    return (s && s['h' + k]) || '';
+  }
+  const wkPh = (x, si, k, def) => esc(wkHint(x, si, k) || def);
+  // 勾完成時，空白的格子用灰字提示的數字
+  function wkFillHint(x, si) { const s = x.sets[si]; ['w', 'r'].forEach(k => { if ((s[k] === '' || s[k] == null) && wkHint(x, si, k)) s[k] = wkHint(x, si, k); s['a' + k] = false; }); }
   const wkEstMin = ex => { const sec = ex.reduce((a, x) => a + x.sets.length * ((num(x.restSec) || 60) + 40), 0); return Math.max(5, Math.round(sec / 60 / 5) * 5); };
 
   let wkTimer = null, wkTimerLeft = 0, wkTimerOn = false, wkEdit = null, wkEdDay = 0, wkOpenHist = '', wkDelAsk = '', wkMsg = '';
@@ -4184,8 +4193,8 @@
       ${bests[x.name] ? `<div class="wk-best">🏆 你的最佳：${bests[x.name].w} kg（${md(bests[x.name].date)}）</div>` : ''}
       ${x.sets.map((s, si) => `<div class="wk-set">
         <button type="button" class="wk-chk${s.done ? ' on' : ''}" onclick="App.wkDone(${ei},${si})" aria-pressed="${s.done}" aria-label="${esc(x.name)} 第 ${si + 1} 組完成">${s.done ? '✓' : si + 1}</button>
-        <input type="text" inputmode="decimal" id="wk-${ei}-${si}-w" value="${esc(s.w)}" placeholder="kg" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>kg ×</span>
-        <input type="text" inputmode="numeric" id="wk-${ei}-${si}-r" value="${esc(s.r)}" placeholder="次" aria-label="${esc(x.name)} 第 ${si + 1} 組次數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>下</span></div>`).join('')}
+        <input type="text" inputmode="decimal" id="wk-${ei}-${si}-w" value="${esc(s.w)}" placeholder="${wkPh(x, si, 'w', 'kg')}" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>kg ×</span>
+        <input type="text" inputmode="numeric" id="wk-${ei}-${si}-r" value="${esc(s.r)}" placeholder="${wkPh(x, si, 'r', '次')}" aria-label="${esc(x.name)} 第 ${si + 1} 組次數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>下</span></div>`).join('')}
       <div class="wk-row2"><button type="button" class="wk-mini" onclick="App.wkSet(${ei},1)">＋ 加一組</button><button type="button" class="wk-mini" onclick="App.wkSet(${ei},-1)"${x.sets.length <= 1 ? ' disabled' : ''}>－ 減一組</button></div>
     </div>`).join('');
     return `<div class="card wk-rec" id="wk-rec">
@@ -4332,11 +4341,11 @@
       <div class="wkq-timer${wkTimerOn && wkTimerLeft <= 0 ? ' up' : ''}" style="${wkTimerOn ? '' : 'display:none'}">⏱️ 休息 <b id="wkq-time">${wkTimerText()}</b><button type="button" onclick="App.wkQRest(0)">跳過</button><button type="button" onclick="App.wkQRest(30)">＋30 秒</button></div>
       <div class="wkq-field"><label>重量（kg）</label>
         <div class="wkq-row"><button type="button" onclick="App.wkQAdj('w',-2.5)">−2.5</button><button type="button" onclick="App.wkQAdj('w',-1)">−1</button>
-        <input type="text" inputmode="decimal" id="wkq-w" value="${esc(s.w)}" placeholder="0" onfocus="this.select()" oninput="App.wkIn(${e},${st},'w',this.value)">
+        <input type="text" inputmode="decimal" id="wkq-w" value="${esc(s.w)}" placeholder="${wkPh(x, st, 'w', '0')}" onfocus="this.select()" oninput="App.wkIn(${e},${st},'w',this.value)">
         <button type="button" onclick="App.wkQAdj('w',1)">＋1</button><button type="button" onclick="App.wkQAdj('w',2.5)">＋2.5</button></div></div>
       <div class="wkq-field"><label>次數（下）</label>
         <div class="wkq-row"><button type="button" onclick="App.wkQAdj('r',-1)">−1</button>
-        <input type="text" inputmode="numeric" id="wkq-r" value="${esc(s.r)}" placeholder="0" onfocus="this.select()" oninput="App.wkIn(${e},${st},'r',this.value)">
+        <input type="text" inputmode="numeric" id="wkq-r" value="${esc(s.r)}" placeholder="${wkPh(x, st, 'r', '0')}" onfocus="this.select()" oninput="App.wkIn(${e},${st},'r',this.value)">
         <button type="button" onclick="App.wkQAdj('r',1)">＋1</button></div></div>
       ${x.cue ? `<div class="wkq-cue">💡 ${esc(x.cue)}</div>` : ''}
       <div class="wkq-bottom">
@@ -4380,23 +4389,19 @@
     wkIn(ei, si, k, v) {
       const x = S.wkDraft && S.wkDraft.ex[ei], s = x && x.sets[si]; if (!s) return;
       s[k] = v.trim(); s['a' + k] = false;
-      // 後面還沒勾、空白或是自動帶入的組，跟著先填上一樣的數字
-      for (let j = si + 1; j < x.sets.length; j++) {
-        const t = x.sets[j]; if (t.done || (t[k] !== '' && !t['a' + k])) continue;
-        t[k] = s[k]; t['a' + k] = s[k] !== '';
-        const el = $(`wk-${ei}-${j}-${k}`); if (el) el.value = t[k];
-      }
+      // 只更新緊接的下一組的灰字提示
+      const el = $(`wk-${ei}-${si + 1}-${k}`); if (el) el.placeholder = wkHint(x, si + 1, k) || (k === 'w' ? 'kg' : '次');
       persist();
     },
     wkDone(ei, si) {
       const s = S.wkDraft && S.wkDraft.ex[ei] && S.wkDraft.ex[ei].sets[si]; if (!s) return;
-      s.done = !s.done; persist();
+      s.done = !s.done; if (s.done) wkFillHint(S.wkDraft.ex[ei], si); persist();
       if (s.done) { const r = num(S.wkDraft.ex[ei].restSec); if (r > 0) WK_API.wkTimer(r, true); }
       const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
     },
     wkSet(ei, d) {
       const x = S.wkDraft && S.wkDraft.ex[ei]; if (!x) return;
-      if (d > 0 && x.sets.length < 20) { const last = x.sets[x.sets.length - 1] || {}; x.sets.push(wkPre(last)); }
+      if (d > 0 && x.sets.length < 20) { const last = x.sets[x.sets.length - 1] || {}; x.sets.push(wkPre(null)); }
       if (d < 0 && x.sets.length > 1) x.sets.pop();
       persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
     },
@@ -4442,14 +4447,14 @@
     wkQGo(e, st) { const D = S.wkDraft; if (!D || e < 0 || e >= D.ex.length) return; D.qe = e; D.qs = Math.max(0, Math.min(st, D.ex[e].sets.length - 1)); persist(); wkqRender(); },
     wkQAdj(k, d) {
       const P = wkqPos(); if (!P) return;
-      const cur = num(P.s[k]) || 0, v = Math.max(0, Math.round((cur + d) * 100) / 100);
+      const cur = num(P.s[k] !== '' && P.s[k] != null ? P.s[k] : wkHint(P.x, P.st, k)) || 0, v = Math.max(0, Math.round((cur + d) * 100) / 100);
       App.wkIn(P.e, P.st, k, String(v)); wkqRender();
     },
     wkQDone() {
       const P = wkqPos(); if (!P) return;
       const { D, e, st, s, x } = P;
       if (s.done) { s.done = false; persist(); wkqRender(); return; }
-      ['w', 'r'].forEach(k => { if (s['a' + k]) App.wkIn(e, st, k, s[k]); });
+      wkFillHint(x, st);
       s.done = true;
       const n = wkqNextUndone(D, e, st);
       if (n) { D.qe = n[0]; D.qs = n[1]; }
@@ -6354,7 +6359,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.13-8';
+  const APP_VERSION = '2026.12.13-9';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
