@@ -300,6 +300,9 @@
   .wk-small { margin-top: 12px; font-size: .8rem; color: var(--muted); font-weight: 700; }
   .wk-big { font-size: 1.5rem; font-weight: 900; margin: 2px 0 4px; }
   .wk-sub { font-size: .86rem; color: var(--ink); opacity: .85; margin-bottom: 10px; line-height: 1.5; }
+  .wk-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+  .wk-cats button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 700; color: var(--ink); padding: 6px 11px; }
+  .wk-cats button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
   .wk-pickday-t { margin-top: 10px; font-size: .78rem; font-weight: 800; color: var(--ink); }
   .wk-pickday { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: .74rem; color: var(--muted); font-weight: 700; }
   .wk-pickday button { flex: 1; min-width: 0; border: 1.5px solid var(--line); background: #fff; border-radius: 10px; font: inherit; font-size: .64rem; color: var(--ink); padding: 5px 2px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4148,6 +4151,31 @@
     if (mine.length) groups.push({ label: '我學過的動作', items: mine });
     return groups;
   }
+  // 大類別（胸／背／肩…）：內建動作照表，自己加的動作看名稱猜，或用加入時選的類別
+  const WK_CATS = [['chest', '🏋️ 胸'], ['back', '🦅 背'], ['shoulder', '🏔️ 肩'], ['arm', '💪 手臂'], ['leg', '🦵 腿・臀'], ['core', '🧱 核心'], ['balance', '🧘 平衡'], ['other', '📦 其他']];
+  const WK_CAT_OF = { '槓鈴臥推': 'chest', '上斜啞鈴臥推': 'chest', '啞鈴臥推': 'chest', '坐姿划船': 'back', '滑輪下拉': 'back', '引體向上': 'back', '槓鈴划船': 'back', '單槓懸吊': 'back',
+    '啞鈴肩推': 'shoulder', '啞鈴二頭彎舉': 'arm', '繩索三頭下壓': 'arm', '過頭三頭伸展': 'arm', '錘式彎舉': 'arm', '槓鈴深蹲': 'leg', '羅馬尼亞硬舉': 'leg', '腿推機': 'leg', '腿後勾': 'leg',
+    '站姿提踵': 'leg', '傳統硬舉': 'leg', '分腿蹲': 'leg', '臀推': 'leg', '靠牆深蹲': 'leg', '死蟲式': 'core', '棒式': 'core', '側棒式': 'core', '空心支撐': 'core', '閉眼單腳站立': 'balance', '單腳站立': 'balance' };
+  const WK_CAT_RULES = [['balance', /站立|平衡|單腳站/], ['core', /棒式|捲腹|仰臥起|腹|核心|死蟲|鳥狗|俄羅斯轉體|抬腿|登山/], ['leg', /蹲|腿|臀|硬舉|提踵|弓步|箭步|橋/],
+    ['chest', /臥推|胸|伏地挺身|飛鳥|夾胸|撐體/], ['back', /划船|下拉|引體|背|聳肩|懸吊|超人/], ['shoulder', /肩|側平舉|前平舉|推舉|面拉/], ['arm', /彎舉|三頭|二頭|臂|手腕|錘式/]];
+  function wkCatOf(name) {
+    const m = (S.wkMoveCat || {})[name]; if (m) return m;
+    if (WK_CAT_OF[name]) return WK_CAT_OF[name];
+    const r = WK_CAT_RULES.find(([, re]) => re.test(name)); return r ? r[0] : 'other';
+  }
+  // 動作庫依大類別分組（cat 有值就只留那一類）
+  function wkLibCats(cat) {
+    const all = []; wkLib().forEach(g => g.items.forEach(x => all.push(x)));
+    return WK_CATS.filter(([k]) => !cat || k === cat).map(([k, l]) => ({ key: k, label: l, items: all.filter(x => wkCatOf(x.name) === k) })).filter(g => g.items.length);
+  }
+  let wkAddCat = '';
+  function wkAddOpts(D) {
+    const gs = wkLibCats(wkAddCat).map(g => ({ label: g.label, items: g.items.filter(x => !D.ex.some(e => e.name === x.name)) })).filter(g => g.items.length);
+    const lab = wkAddCat ? (WK_CATS.find(c => c[0] === wkAddCat) || [, ''])[1] : '';
+    return `<option value="">— ${wkAddCat ? '選' + esc(lab.replace(/^\S+\s/, '')) + '的動作' : '從動作庫選'} —</option>`
+      + gs.map(g => `<optgroup label="${esc(g.label)}">${g.items.map(x => `<option value="${esc(x.name)}">${esc(x.name)}${wkIsSec(x) ? '（秒）' : ''}</option>`).join('')}</optgroup>`).join('')
+      + `<option value="__new">➕ 輸入新動作…</option>`;
+  }
   const wkFind = name => { for (const g of wkLib()) { const x = g.items.find(e => e.name === name); if (x) return x; } return null; };
   const wkRemember = (name, unit) => { if (unit === 'sec') { S.wkMoveUnit = S.wkMoveUnit || {}; S.wkMoveUnit[name] = 'sec'; } if (wkLib().some(g => g.items.some(e => e.name === name))) return; S.wkMoves = S.wkMoves || []; if (!S.wkMoves.includes(name)) S.wkMoves.push(name); };
   // 輸入新動作：問名稱，再問是不是計時動作
@@ -4161,7 +4189,7 @@
   function wkLastSets(name) { for (const { s } of wkAllSessions()) { const x = (s.ex || []).find(e => e.name === name); if (x && x.sets && x.sets.length) return x.sets; } return []; }
   function wkPickHTML(ei, cur) {
     return `<select class="wk-pick" aria-label="換成其他動作" onchange="App.wkSwap(${ei},this.value)">`
-      + wkLib().map(g => `<optgroup label="${esc(g.label)}">${g.items.map(x => `<option${x.name === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')
+      + wkLibCats().map(g => `<optgroup label="${esc(g.label)}">${g.items.map(x => `<option value="${esc(x.name)}"${x.name === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')
       + (wkFind(cur) ? '' : `<option selected>${esc(cur)}</option>`)
       + `<option value="__new">➕ 輸入新動作…</option></select>`;
   }
@@ -4260,7 +4288,8 @@
       <p class="muted wk-p">刪動作、加／減組、換動作都只影響這次，不會改到動作範本。</p>
       ${exHTML || '<div class="wk-empty" style="margin:10px 0">今天自己選！<br><small>從下面「從動作庫選」一個一個加，或按「整課加入」把整課放進來（可以混好幾課）。</small></div>'}
       <div class="wk-add"><b>➕ 加動作到今天（只影響今天）</b>
-        <div class="wk-line"><select id="wk-new-pick" class="wk-pick"><option value="">— 從動作庫選 —</option>${wkLib().map(g => `<optgroup label="${esc(g.label)}">${g.items.filter(x => !D.ex.some(e => e.name === x.name)).map(x => `<option>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}<option value="__new">➕ 輸入新動作…</option></select><input type="number" inputmode="numeric" id="wk-new-sets" value="3" min="1" max="10" style="max-width:56px;text-align:center"><span>組</span></div>
+        <div class="wk-cats" id="wk-cats">${wkCatChips()}</div>
+        <div class="wk-line"><select id="wk-new-pick" class="wk-pick">${wkAddOpts(D)}</select><input type="number" inputmode="numeric" id="wk-new-sets" value="3" min="1" max="10" style="max-width:56px;text-align:center"><span>組</span></div>
         <button type="button" class="btn ghost" onclick="App.wkExAdd()">加入這個動作</button>
         <div class="wk-pickday" style="margin-top:10px"><span>套用範本：</span>${wkPlan().map(d => `<button type="button" onclick="App.wkAddDay('${d.key}')">${esc(d.title)}</button>`).join('')}</div></div>
       <div class="wk-line wk-minline"><label>⏳ 這次練了大約</label><input type="number" inputmode="numeric" value="${esc(D.minTouched ? D.min : wkEstMin(D.ex))}" oninput="App.wkMin(this.value)"><span>分鐘</span></div>
@@ -4270,6 +4299,7 @@
       <p class="muted wk-p">同一天再儲存會覆蓋這次的紀錄；之後想加動作，按「繼續記錄」或「開始今天的訓練」就會打開今天這筆。</p>
     </div>`;
   }
+  const wkCatChips = () => [['', '全部']].concat(WK_CATS).map(([k, l]) => `<button type="button" class="${wkAddCat === k ? 'on' : ''}" aria-pressed="${wkAddCat === k}" onclick="App.wkCat('${k}')">${esc(l)}</button>`).join('');
   function wkEditHTML() {
     if (!wkEdit) return '';
     const f = (di, ei, k, v, ph, type) => `<input type="${type || 'text'}"${type === 'number' ? ' inputmode="numeric"' : ''} value="${esc(v)}" placeholder="${ph}" oninput="App.wkEd(${di},${ei},'${k}',this.value)">`;
@@ -4548,17 +4578,25 @@
       const nw = v === '__new' ? wkAskNew() : { name: v, unit: '' };
       if (!nw) return; const name = nw.name;
       if (D.ex.some(x => x.name === name)) { toast(`今天已經有「${name}」了`); return; }
+      if (v === '__new' && wkAddCat && !WK_CAT_OF[name]) { S.wkMoveCat = S.wkMoveCat || {}; S.wkMoveCat[name] = wkAddCat; }
       wkRemember(name, nw.unit);
       const last = wkLastSets(name);
       D.ex.push(Object.assign(wkClone(wkFind(name) || WK_CUSTOM(name, nw.unit)), { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) }));
       persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; toast(`已加入「${name}」（只加今天）`);
+    },
+    wkCat(k) {
+      const D = S.wkDraft; if (!D) return;
+      wkAddCat = k; const sel = $('wk-new-pick'), box = $('wk-cats');
+      if (box) box.innerHTML = wkCatChips();
+      if (!sel) return; sel.innerHTML = wkAddOpts(D); sel.value = '';
+      if (k) { try { if (sel.showPicker) sel.showPicker(); else sel.focus(); } catch (e) { try { sel.focus(); } catch (e2) {} } }
     },
     wkAddDay(k) {
       const D = S.wkDraft, day = wkDay(k); if (!D || !day) return;
       let n = 0;
       day.exercises.forEach(e => { if (D.ex.some(x => x.name === e.name)) return; const last = wkLastSets(e.name); D.ex.push(Object.assign(wkClone(e), { sets: Array.from({ length: e.sets }, (_, i) => wkPre(last[i])) })); n++; });
       persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
-      toast(n ? `已加入 DAY ${k} 的 ${n} 個動作` : `DAY ${k} 的動作今天都已經有了`);
+      toast(n ? `已加入「${day.title}」的 ${n} 個動作` : `「${day.title}」的動作今天都已經有了`);
     },
     wkSwap(ei, v) {
       const D = S.wkDraft, x = D && D.ex[ei]; if (!x) return;
@@ -6495,7 +6533,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.14-3';
+  const APP_VERSION = '2026.12.14-4';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
