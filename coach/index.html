@@ -4263,7 +4263,7 @@
     const exHTML = D.ex.map((x, ei) => `<div class="wk-ex${x.done ? ' done' : ''}">
       <div class="wk-ex-h">${wkPickHTML(ei, x.name)}<button type="button" class="wk-x" onclick="App.wkExDel(${ei})" aria-label="今天不做${esc(x.name)}">✕</button></div>
       <div class="wk-ex-m">${x.sets.length} 組 × ${esc(x.reps)} · 休息 ${x.restSec} 秒</div>
-      <div class="wk-ex-m">${D.where === 'home' ? '🏠 在家替代：' + esc(x.home) : '🏋️ ' + esc(x.gym)}</div>
+      ${x.gym && x.gym !== '自訂動作' ? `<div class="wk-ex-m">🏋️ ${esc(x.gym)}</div>` : ''}
       ${x.cue ? `<div class="wk-cue">💡 ${esc(x.cue)}</div>` : ''}
       ${bests[x.name] ? `<div class="wk-best">🏆 你的最佳：${wkBestTxt(bests[x.name])}（${md(bests[x.name].date)}）</div>` : ''}
       ${x.sets.map((s, si) => wkIsSec(x) ? `<div class="wk-set">
@@ -4277,16 +4277,15 @@
       <button type="button" class="wk-exdone${x.done ? ' on' : ''}" onclick="App.wkExDone(${ei})" aria-pressed="${!!x.done}">${x.done ? `✅ 完成了・記 ${x.sets.filter(st => st.done).length} 組（點一下可以取消）` : '✔️ 這個動作完成（只記有填的組）'}</button>
     </div>`).join('');
     return `<div class="card wk-rec" id="wk-rec">
-      <h2><span>📝 ${D.date === today() ? '今天' : nice(D.date)}的重訓</span><button type="button" class="wk-x" onclick="App.wkClose()" aria-label="關閉">✕</button></h2>
-      <p class="muted wk-p">已完成 ${exDone} / ${D.ex.length} 個動作 · 灰字是上一組／上次的數字，點一下就會填入</p>
+      <h2><span>📝 ${D.date === today() ? '今天' : nice(D.date)}的重訓</span><button type="button" class="wk-x" onclick="App.wkClose()" aria-label="清空重來">✕</button></h2>
+      <p class="muted wk-p">本週已練 <b class="wk-wkdays">${wkDaysThisWeek()}</b> 天 · 已完成 ${exDone} / ${D.ex.length} 個動作 · 灰字是上一組／上次的數字，點一下就會填入</p>
       ${D.ex.length ? `<button type="button" class="btn wkq-open" onclick="App.wkQ()">⚡ 快速登記模式<small class="btn-sub">一次只看一組・大按鈕加減重量次數・按完成自動計時、跳下一組</small></button>` : ''}
       ${wkGsNote()}
       <div class="wk-line"><label>📅 日期</label><input type="date" value="${D.date}" max="${today()}" onchange="App.wkDate(this.value)"></div>
-      <div class="wk-seg2"><button type="button" class="${D.where !== 'home' ? 'on' : ''}" aria-pressed="${D.where !== 'home'}" onclick="App.wkWhere('gym')">🏋️ 健身房</button><button type="button" class="${D.where === 'home' ? 'on' : ''}" aria-pressed="${D.where === 'home'}" onclick="App.wkWhere('home')">🏠 在家</button></div>
-      <div class="wk-timer"><span>⏱️ 休息</span>${[60, 90, 120, 180].map(s => `<button type="button" onclick="App.wkTimer(${s})">${s}</button>`).join('')}
+      ${D.ex.length ? `      <div class="wk-timer"><span>⏱️ 休息</span>${[60, 90, 120, 180].map(s => `<button type="button" onclick="App.wkTimer(${s})">${s}</button>`).join('')}
         <b id="wk-time" role="timer" class="${wkTimerOn && wkTimerLeft <= 0 ? 'up' : ''}">${wkTimerText()}</b>${wkTimerOn ? '<button type="button" class="wk-x" onclick="App.wkTimer(0)" aria-label="停止計時">✕</button>' : ''}</div>
-      <p class="muted wk-p">刪動作、加／減組、換動作都只影響這次，不會改到動作範本。</p>
-      ${exHTML || '<div class="wk-empty" style="margin:10px 0">今天自己選！<br><small>從下面「從動作庫選」一個一個加，或按「整課加入」把整課放進來（可以混好幾課）。</small></div>'}
+      <p class="muted wk-p">刪動作、加／減組、換動作都只影響這次，不會改到動作範本。</p>` : ''}
+      ${exHTML || '<div class="wk-empty" style="margin:10px 0">今天想練什麼？<br><small>從下面先點部位（胸、背、腿…），再選動作加進來；也可以按「套用範本」一次帶入一整組。</small></div>'}
       <div class="wk-add"><b>➕ 加動作到今天（只影響今天）</b>
         <div class="wk-cats" id="wk-cats">${wkCatChips()}</div>
         <div class="wk-line"><select id="wk-new-pick" class="wk-pick">${wkAddOpts(D)}</select><input type="number" inputmode="numeric" id="wk-new-sets" value="3" min="1" max="10" style="max-width:56px;text-align:center"><span>組</span></div>
@@ -4296,7 +4295,7 @@
       <p class="muted wk-p">儲存時會在 ${D.date === today() ? '今天' : nice(D.date)} 的運動紀錄放一筆「重訓 X 分鐘」，經驗值和紀律分照原本的運動規則算，不會多加。</p>
       <div class="wk-msg" id="wk-msg" role="alert">${esc(wkMsg)}</div>
       <button type="button" class="btn" onclick="App.wkSave()">💾 儲存這次訓練</button>
-      <p class="muted wk-p">同一天再儲存會覆蓋這次的紀錄；之後想加動作，按「繼續記錄」或「開始今天的訓練」就會打開今天這筆。</p>
+      <p class="muted wk-p">同一天再儲存會覆蓋這次的紀錄；存完之後這裡會繼續顯示今天這筆，想再加動作直接加、再存一次就好。</p>
     </div>`;
   }
   const wkCatChips = () => [['', '全部']].concat(WK_CATS).map(([k, l]) => `<button type="button" class="${wkAddCat === k ? 'on' : ''}" aria-pressed="${wkAddCat === k}" onclick="App.wkCat('${k}')">${esc(l)}</button>`).join('');
@@ -4333,7 +4332,9 @@
     const fmtSet = (x, st) => (x.unit === 'sec' ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} 秒` : `${st.w !== '' && st.w != null ? esc(st.w) : '—'}kg×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
     const hist = dates.map(date => {
       const ss = byDate[date], exs = [].concat(...ss.map(x => x.s.ex || [])), n = exs.reduce((a, x) => a + (x.sets || []).filter(st => st.done).length, 0), min = ss.reduce((a, x) => a + (num(x.s.min) || 0), 0);
-      return `<div class="wk-h"><div class="wk-h-row" onclick="App.wkHist('${date}')"><span class="t">${nice(date)}<small>${exs.length} 個動作 · 完成 ${n} 組${min ? ' · ' + min + ' 分鐘' : ''}</small><small class="wk-h-names">${exs.map(x => esc(x.name)).join('、')}</small></span>
+      const pend = Object.keys(S.wkSync || {}).some(k => k.startsWith(date + '|'));
+      const tag = cloudOn() ? (pend ? '<span class="sync-tag wait">待登記</span>' : '<span class="sync-tag ok">☁️ 已登記</span>') : '';
+      return `<div class="wk-h"><div class="wk-h-row" onclick="App.wkHist('${date}')"><span class="t">${nice(date)}${tag}<small>${exs.length} 個動作 · 完成 ${n} 組${min ? ' · ' + min + ' 分鐘' : ''}</small><small class="wk-h-names">${exs.map(x => esc(x.name)).join('、')}</small></span>
         <button type="button" class="wk-x" onclick="event.stopPropagation();App.wkDelAsk('${date}')" aria-label="刪除">🗑️</button></div>
         ${wkDelAsk === date ? `<div class="wk-del">確定刪除 ${nice(date)} 的重訓紀錄？（那天運動紀錄裡的「重訓」也會一起刪掉）<div class="wk-row2"><button type="button" class="wk-mini danger" onclick="App.wkDelDay('${date}')">確定刪除</button><button type="button" class="wk-mini" onclick="App.wkDelAsk('')">取消</button></div></div>` : ''}
         ${wkOpenHist === date ? `<div class="wk-h-detail">${exs.map(x => `<div><b>${esc(x.name)}</b>：${(x.sets || []).map(st => fmtSet(x, st)).join('、')}</div>`).join('')}</div>` : ''}</div>`;
@@ -4398,7 +4399,9 @@
     v.classList.toggle('wk-on', on);
     $('exm-log').classList.toggle('on', !on); $('exm-plan').classList.toggle('on', on);
     if (!on) return;
-    $('wk-root').innerHTML = wkHeroHTML() + (wkEdit ? wkEditHTML() : '') + (S.wkDraft ? wkRecHTML() : '') + wkWeekHTML() + wkLogHTML();
+    // 一進來就直接是今天的記錄（今天已經存過就打開那筆，可以繼續加）
+    if (!S.wkDraft) wkStartDraft('X', today());
+    $('wk-root').innerHTML = (wkEdit ? wkEditHTML() : '') + (S.wkDraft ? wkRecHTML() : '') + wkWeekHTML() + wkLogHTML();
   }
   function wkStopTimer() { clearInterval(wkTimer); wkTimer = null; wkTimerOn = false; wkTimerLeft = 0; }
   function wkTick() {
@@ -4486,8 +4489,8 @@
       persist(); refreshStats(); renderWk(); cloudPush([date]); wkCloud(false); toast(`已刪除 ${nice(date)} 的重訓紀錄`);
     },
     wkClose() {
-      const D = S.wkDraft; if (D && D.ex.some(x => x.sets.some(s => s.done || s.w !== '' || s.r !== '')) && !confirm('還沒儲存，確定關掉這次記錄嗎？')) return;
-      S.wkDraft = null; wkStopTimer(); persist(); renderWk();
+      const D = S.wkDraft; if (D && D.ex.some(x => x.sets.some(s => s.done || s.w !== '' || s.r !== '')) && !confirm('還沒儲存的修改會清掉，確定要清空重來嗎？')) return;
+      S.wkDraft = null; wkStopTimer(); persist(); renderWk(); $('scroller').scrollTo(0, 0);
     },
     wkDate(v) { const D = S.wkDraft; if (!D || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return; if (v > today()) v = today(); const where = D.where; wkStartDraft(D.key, v); S.wkDraft.where = where; persist(); renderWk(); },
     wkWhere(w) { if (!S.wkDraft) return; S.wkDraft.where = w; persist(); renderWk(); },
@@ -6533,7 +6536,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.14-4';
+  const APP_VERSION = '2026.12.15-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
