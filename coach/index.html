@@ -431,6 +431,10 @@
   .btn.wkq-done { font-size: 1.25rem; padding: 18px; }
   .btn.wkq-done.undo { background: var(--primary-soft); color: var(--primary); }
   .btn.wkq-open { background: #4a6fd6; margin: 4px 0 10px; }
+  .wk-subrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .wk-subrow .wk-p { flex: 1; min-width: 0; margin: 0; }
+  .wkq-mini { flex: none; border: none; background: #4a6fd6; color: #fff; font: inherit; font-size: .8rem; font-weight: 800; border-radius: 999px; padding: 8px 12px; min-height: 36px; white-space: nowrap; }
+  .btn.wk-sheet-open { display: block; background: #2f7d4f; color: #fff; text-align: center; text-decoration: none; }
   .wk-gs-note { background: #fff4d6; border: 1.5px solid var(--gold); border-radius: 14px; padding: 10px; font-size: .82rem; line-height: 1.5; margin: 8px 0; }
   .wk-gs-note small { display: block; color: var(--muted); margin: 4px 0 6px; }
   /* 小遊戲／健身房：長按不要跳出文字選取、放大鏡、拷貝選單 */
@@ -4278,8 +4282,8 @@
     </div>`).join('');
     return `<div class="card wk-rec" id="wk-rec">
       <h2><span>📝 ${D.date === today() ? '今天' : nice(D.date)}的重訓</span><button type="button" class="wk-x" onclick="App.wkClose()" aria-label="清空重來">✕</button></h2>
-      <p class="muted wk-p">本週已練 <b class="wk-wkdays">${wkDaysThisWeek()}</b> 天 · 已完成 ${exDone} / ${D.ex.length} 個動作 · 灰字是上一組／上次的數字，點一下就會填入</p>
-      ${D.ex.length ? `<button type="button" class="btn wkq-open" onclick="App.wkQ()">⚡ 快速登記模式<small class="btn-sub">一次只看一組・大按鈕加減重量次數・按完成自動計時、跳下一組</small></button>` : ''}
+      <div class="wk-subrow"><p class="muted wk-p">本週已練 <b class="wk-wkdays">${wkDaysThisWeek()}</b> 天 · 已完成 ${exDone} / ${D.ex.length} 個動作</p>
+        ${D.ex.length ? `<button type="button" class="wkq-mini" onclick="App.wkQ()" aria-label="快速登記模式：一次只看一組">⚡ 快速登記</button>` : ''}</div>
       ${wkGsNote()}
       <div class="wk-line"><label>📅 日期</label><input type="date" value="${D.date}" max="${today()}" onchange="App.wkDate(this.value)"></div>
       ${D.ex.length ? `      <div class="wk-timer"><span>⏱️ 休息</span>${[60, 90, 120, 180].map(s => `<button type="button" onclick="App.wkTimer(${s})">${s}</button>`).join('')}
@@ -4357,7 +4361,7 @@
     return `${wkGsNote()}<div class="sync-box" style="margin-top:12px">
       <button type="button" class="btn secondary" onclick="App.wkSync()"${wkSyncBusy ? ' disabled' : ''}>☁️ 同步到記帳試算表（重訓紀錄）</button>
       <div class="sync-status ${wkSyncMsg ? wkSyncCls : pend && cloudOn() ? 'err' : ''}" id="wk-sync-status">${esc(msg)}</div>
-      ${S.wkSheetLink ? `<a class="btn ghost" style="text-align:center;text-decoration:none" href="${esc(S.wkSheetLink)}" target="_blank" rel="noopener">📄 打開「重訓紀錄」分頁</a>` : ''}
+      ${S.wkSheetLink ? `<a class="btn wk-sheet-open" href="${esc(S.wkSheetLink)}" target="_blank" rel="noopener">📄 打開「重訓紀錄」分頁</a>` : ''}
       <button type="button" class="wk-mini" style="margin-top:8px" onclick="App.wkSyncAll()">🔁 全部重新同步</button>
     </div>`;
   }
@@ -6536,7 +6540,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.15-1';
+  const APP_VERSION = '2026.12.15-2';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
