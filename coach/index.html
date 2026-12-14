@@ -4292,8 +4292,8 @@
       ${exHTML || '<div class="wk-empty" style="margin:10px 0">今天想練什麼？<br><small>從下面先點部位（胸、背、腿…），再選動作加進來；也可以按「套用範本」一次帶入一整組。</small></div>'}
       <div class="wk-add"><b>➕ 加動作到今天（只影響今天）</b>
         <div class="wk-cats" id="wk-cats">${wkCatChips()}</div>
-        <div class="wk-line"><select id="wk-new-pick" class="wk-pick">${wkAddOpts(D)}</select><input type="number" inputmode="numeric" id="wk-new-sets" value="3" min="1" max="10" style="max-width:56px;text-align:center"><span>組</span></div>
-        <button type="button" class="btn ghost" onclick="App.wkExAdd()">加入這個動作</button>
+        <div class="wk-line"><select id="wk-new-pick" class="wk-pick" onchange="App.wkExAdd()">${wkAddOpts(D)}</select><input type="number" inputmode="numeric" id="wk-new-sets" value="3" min="1" max="10" style="max-width:56px;text-align:center"><span>組</span></div>
+        <p class="muted wk-p" style="margin:4px 0 0">選好動作就會直接加進今天，組數用右邊的數字。</p>
         <div class="wk-pickday" style="margin-top:10px"><span>套用範本：</span>${wkPlan().map(d => `<button type="button" onclick="App.wkAddDay('${d.key}')">${esc(d.title)}</button>`).join('')}</div></div>
       <div class="wk-line wk-minline"><label>⏳ 這次練了大約</label><input type="number" inputmode="numeric" value="${esc(D.minTouched ? D.min : wkEstMin(D.ex))}" oninput="App.wkMin(this.value)"><span>分鐘</span></div>
       <p class="muted wk-p">儲存時會在 ${D.date === today() ? '今天' : nice(D.date)} 的運動紀錄放一筆「重訓 X 分鐘」，經驗值和紀律分照原本的運動規則算，不會多加。</p>
@@ -4581,15 +4581,17 @@
     wkExAdd() {
       const D = S.wkDraft; if (!D) return;
       const v = $('wk-new-pick').value, n = Math.min(10, Math.max(1, parseInt($('wk-new-sets').value, 10) || 3));
-      if (!v) { toast('先從選單選一個動作'); return; }
+      if (!v) return;
       const nw = v === '__new' ? wkAskNew() : { name: v, unit: '' };
-      if (!nw) return; const name = nw.name;
-      if (D.ex.some(x => x.name === name)) { toast(`今天已經有「${name}」了`); return; }
+      if (!nw) { $('wk-new-pick').value = ''; return; } const name = nw.name;
+      if (D.ex.some(x => x.name === name)) { $('wk-new-pick').value = ''; toast(`今天已經有「${name}」了`); return; }
       if (v === '__new' && wkAddCat && !WK_CAT_OF[name]) { S.wkMoveCat = S.wkMoveCat || {}; S.wkMoveCat[name] = wkAddCat; }
       wkRemember(name, nw.unit);
       const last = wkLastSets(name);
       D.ex.push(Object.assign(wkClone(wkFind(name) || WK_CUSTOM(name, nw.unit)), { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) }));
-      persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; toast(`已加入「${name}」（只加今天）`);
+      persist(); renderWk(); toast(`已加入「${name}」，直接填重量和次數`);
+      // 跳到剛加的動作，直接登記
+      setTimeout(() => { const all = document.querySelectorAll('#wk-rec .wk-ex'), el = all[all.length - 1]; if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
     },
     wkCat(k) {
       const D = S.wkDraft; if (!D) return;
@@ -6540,7 +6542,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.15-2';
+  const APP_VERSION = '2026.12.15-3';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
