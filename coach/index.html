@@ -387,6 +387,9 @@
   .wk-h-row .t { flex: 1; font-size: .86rem; font-weight: 700; }
   .wk-h-row .t small { display: block; font-weight: 400; color: var(--muted); }
   .wk-h-detail { font-size: .8rem; line-height: 1.6; padding: 0 0 8px 8px; }
+  .wk-h-ex { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  .wk-h-ex:last-child { border-bottom: none; }
+  .wk-h-ex .wk-x { flex: none; }
   .wk-del { font-size: .8rem; background: var(--primary-soft); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
   .wk-ed-day { border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 10px; }
   .wk-ed-k { font-weight: 900; color: var(--primary); margin-bottom: 6px; }
@@ -4341,12 +4344,12 @@
       return `<div class="wk-h"><div class="wk-h-row" onclick="App.wkHist('${date}')"><span class="t">${nice(date)}${tag}<small>${exs.length} 個動作 · 完成 ${n} 組${min ? ' · ' + min + ' 分鐘' : ''}</small><small class="wk-h-names">${exs.map(x => esc(x.name)).join('、')}</small></span>
         <button type="button" class="wk-x" onclick="event.stopPropagation();App.wkDelAsk('${date}')" aria-label="刪除">🗑️</button></div>
         ${wkDelAsk === date ? `<div class="wk-del">確定刪除 ${nice(date)} 的重訓紀錄？（那天運動紀錄裡的「重訓」也會一起刪掉）<div class="wk-row2"><button type="button" class="wk-mini danger" onclick="App.wkDelDay('${date}')">確定刪除</button><button type="button" class="wk-mini" onclick="App.wkDelAsk('')">取消</button></div></div>` : ''}
-        ${wkOpenHist === date ? `<div class="wk-h-detail">${exs.map(x => `<div><b>${esc(x.name)}</b>：${(x.sets || []).map(st => fmtSet(x, st)).join('、')}</div>`).join('')}</div>` : ''}</div>`;
+        ${wkOpenHist === date ? `<div class="wk-h-detail">${[].concat(...ss.map(o => (o.s.ex || []).map((x, xi) => `<div class="wk-h-ex"><span><b>${esc(x.name)}</b>：${(x.sets || []).map(st => fmtSet(x, st)).join('、')}</span><button type="button" class="wk-x" onclick="App.wkHistExDel('${date}','${o.key}',${xi})" aria-label="刪除這天的${esc(x.name)}">🗑️</button></div>`))).join('')}</div>` : ''}</div>`;
     }).join('');
     return `<div class="card"><h2>📈 進度與紀錄</h2>
       <div class="wk-stats"><div><b>${dates.length}</b><small>總訓練天數</small></div><div><b>${wk}</b><small>本週天數</small></div><div><b>${bl.length}</b><small>有最佳紀錄的動作</small></div></div>
       <h3 class="wk-h3">🏆 個人最佳（單組最重／計時最久）</h3>
-      ${bl.length ? bl.map(([n, b], i) => `<div class="wk-best-row"><span>${esc(n)}</span><span><b>${wkBestTxt(b)}</b> <small>${md(b.date)}</small><button type="button" class="wk-x wk-best-del" onclick="App.wkBestAsk(${i})" aria-label="刪除${esc(n)}">🗑️</button></span></div>
+      ${bl.length ? bl.map(([n, b], i) => `<div class="wk-best-row"><span>${esc(n)}</span><span><b>${wkBestTxt(b)}</b> <small>${md(b.date)}</small></span></div>
         ${wkBestAskName === n ? `<div class="wk-del">要怎麼刪除「${esc(n)}」？
           <div class="wk-row2" style="flex-wrap:wrap"><button type="button" class="wk-mini" onclick="App.wkBestHide(${i})">只從最佳清單移除</button><button type="button" class="wk-mini danger" onclick="App.wkBestPurge(${i})">連歷史紀錄裡這個動作一起刪</button><button type="button" class="wk-mini" onclick="App.wkBestAsk(-1)">取消</button></div>
           <small class="muted">「只從清單移除」：歷史不動，之後再練這個動作會重新出現。「連歷史一起刪」：每次訓練裡這個動作的組數都刪掉（也會同步刪試算表）。</small></div>` : ''}`).join('') : '<p class="muted wk-p">有填重量的組才會算進最佳。</p>'}
@@ -4530,6 +4533,16 @@
       const n = wkBestList[i]; if (!n) return;
       S.wkBestHide = S.wkBestHide || {}; S.wkBestHide[n] = new Date().toISOString();
       wkBestAskName = ''; persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; toast(`已從最佳清單移除「${n}」`);
+    },
+    // 刪掉某天的某一個動作；個人最佳是從歷史算的，會跟著更新
+    wkHistExDel(date, key, xi) {
+      const w = (S.workouts || {})[date], s = w && w[key], x = s && (s.ex || [])[xi]; if (!x) return;
+      if (!confirm(`刪除 ${nice(date)} 的「${x.name}」？刪了就救不回來。`)) return;
+      s.ex.splice(xi, 1);
+      const y = $('scroller').scrollTop;
+      if (!s.ex.length) { App.wkDel(date, key, true); } else wkQueue(date, key);
+      persist(); refreshStats(); renderWk(); $('scroller').scrollTop = y; cloudPush([date]); wkCloud(false);
+      toast(`已刪除 ${nice(date)} 的「${x.name}」`);
     },
     wkBestPurge(i) {
       const n = wkBestList[i]; if (!n || !confirm(`確定把歷史紀錄裡所有「${n}」都刪掉？刪了就救不回來。`)) return;
@@ -6542,7 +6555,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.15-3';
+  const APP_VERSION = '2026.12.15-4';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
