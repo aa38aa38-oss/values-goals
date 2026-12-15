@@ -3708,9 +3708,12 @@
   const monStage = f => +f[0];
   const monTier = f => f.split('-')[1];
   const monName = (m = S.monster) => m ? MON_NAMES[m.line][m.form] : '';
+  // 修過的怪獸圖：加版本號，讓手機不要用舊的快取
+  const MON_IMG_REV = { 'sky-3-elite-idle': 2 };
   function monImg(line, form, pose) {
     if (form === '0-egg') pose = { idle: 'idle', wobble: 'wobble', crack: 'crack', hatch: 'hatch' }[pose] || 'idle';
-    return `monsters/${line}-${form}-${pose}.webp`;
+    const f = `${line}-${form}-${pose}`;
+    return `monsters/${f}.webp` + (MON_IMG_REV[f] ? '?v=' + MON_IMG_REV[f] : '');
   }
   // 每天紀律分 0～100
   // 今日紀律分的明細（和 dailyScore 同一套規則）
@@ -6555,7 +6558,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.15-4';
+  const APP_VERSION = '2026.12.15-5';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
