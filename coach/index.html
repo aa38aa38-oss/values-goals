@@ -4143,6 +4143,33 @@
     wt('空心支撐', '20–40 秒', 45, '下背貼地，手腳伸直離地，像一根香蕉。'),
     wt('單槓懸吊', '20–45 秒', 60, '肩膀微微下壓，不要完全放鬆掛在韌帶上。'),
   ];
+  // 教練課學到的動作（大家都可以從動作庫選）
+  const WK_COURSE = [
+    wx('前掛箱上深蹲', 3, '5 下', 120, '槓鈴或壺鈴 + 跳箱', '高腳杯深蹲坐椅子', '重量抱在胸前，坐到箱子上再站起來，背打直。'),
+    wx('箱上前抱蹲', 3, '5 下', 120, '壺鈴／啞鈴 + 跳箱', '抱水壺坐椅子深蹲', '重量抱在胸前，屁股往後坐到箱子，膝蓋對齊腳尖。'),
+    wx('酒杯深蹲', 3, '12 下', 90, '壺鈴或啞鈴', '抱水壺深蹲', '重量貼胸，手肘往下，蹲到大腿平行地面。'),
+    wx('啞鈴深蹲', 3, '10–12 下', 90, '啞鈴', '徒手深蹲', '啞鈴拿在身體兩側，背打直往下蹲。'),
+    wx('弓箭步', 3, '每邊 8 下', 90, '啞鈴', '徒手弓箭步', '前腳踩穩，後膝往地板方向下沉，上身挺直。'),
+    wx('Cable 弓箭步', 3, '每邊 8 下', 90, '滑輪機 + 啞鈴', '彈力帶弓箭步', '拉住滑輪保持平衡，身體直上直下。'),
+    wx('壺鈴硬舉', 3, '6–10 下', 120, '壺鈴', '水壺／背包硬舉', '屁股往後推，背打直，用腿和臀部把壺鈴帶起來。'),
+    wx('六角槓硬舉', 3, '5–8 下', 150, '六角槓', '啞鈴硬舉', '站在槓中間，背打直，用腿把地板推開站起來。'),
+    wx('高跪姿啞鈴肩推', 3, '8 下', 90, '啞鈴', '水瓶肩推', '雙膝跪地、身體挺直，核心收緊往上推。'),
+    wx('跪姿啞鈴肩推', 3, '10 下', 90, '啞鈴', '水瓶肩推', '跪姿穩住骨盆，推到頭頂正上方。'),
+    wx('坐姿槓片肩推', 3, '10 下', 90, '槓片', '書本或水瓶肩推', '坐直、核心收緊，槓片推到頭頂。'),
+    wx('站姿槓鈴推', 3, '8 下', 90, '槓鈴', '啞鈴站姿肩推', '站穩收腹，槓從鎖骨推到頭頂，不要拱腰。'),
+    wx('啞鈴臥推', 3, '8 下', 90, '啞鈴 + 長凳', '啞鈴地板臥推', '肩胛收緊，啞鈴慢慢放到胸口旁再推起。'),
+    wx('反向划船', 3, '10 下', 90, '史密斯機或 TRX', '桌下划船', '身體一直線，把胸口拉向槓子。'),
+    wx('啞鈴划船', 3, '10 下', 90, '啞鈴 + 長凳', '單手扶椅划船', '手肘往後拉到腰旁，背不要晃。'),
+    wx('地板單邊壺鈴划船', 3, '每邊 10 下', 90, '壺鈴', '水壺划船', '單手撐地，壺鈴拉向腰側。'),
+    wx('引體向上', 3, '8–10 下', 120, '單槓', '彈力帶輔助引體', '肩膀先下壓，再把胸口拉向槓。'),
+    wx('站姿引體向上', 3, '12–15 下', 90, '低槓或 TRX', '桌下划船', '腳踩地輔助，把胸口拉向槓子。'),
+    wx('單邊負重行走', 3, '20 步', 60, '壺鈴或啞鈴', '單手提重物走路', '單手提重量，身體不要歪向一邊。'),
+    wx('下犬式', 1, '12 下', 30, '瑜伽墊', '瑜伽墊', '手推地、屁股往上，腳跟往地板壓。'),
+    wx('全世界最好伸展', 1, '10 下', 30, '瑜伽墊', '瑜伽墊', '弓箭步手撐地，轉身手往天花板伸。'),
+    wx('毛毛蟲', 1, '3 下', 30, '空地', '空地', '彎腰手撐地往前爬成棒式，再走回來。'),
+    wx('熊爬', 1, '3 趟', 30, '空地', '空地', '膝蓋離地一點點，對側手腳一起往前爬。'),
+    Object.assign(wx('攪拌式', 3, '30 秒', 45, '抗力球', '瑜伽墊棒式', '前臂撐在球上，像攪拌一樣畫小圈，核心收緊。'), { unit: 'sec' }),
+  ];
   const wkIsSec = x => !!x && x.unit === 'sec';
   // 動作庫：目前課表＋預設課表＋計時動作＋自己學過的動作（S.wkMoves）＋歷史出現過的動作
   const WK_CUSTOM = (name, unit) => unit === 'sec' ? Object.assign(wx(name, 3, '30–60 秒', 60, '自訂動作', '自訂動作', ''), { unit: 'sec' }) : { name, sets: 3, reps: '8–12 下', restSec: 90, gym: '自訂動作', home: '自訂動作', cue: '' };
@@ -4155,6 +4182,8 @@
     if (extra.length) groups.push({ label: '預設課表的其他動作', items: extra });
     const timed = WK_TIMED.filter(x => !seen.has(x.name) && seen.add(x.name));
     if (timed.length) groups.push({ label: '⏱️ 計時動作（記秒數）', items: timed });
+    const course = WK_COURSE.filter(x => !seen.has(x.name) && seen.add(x.name));
+    if (course.length) groups.push({ label: '教練課動作', items: course });
     const mine = [];
     (S.wkMoves || []).forEach(n => { if (!seen.has(n)) { seen.add(n); mine.push(WK_CUSTOM(n, wkMoveUnit(n))); } });
     wkAllSessions().forEach(({ s }) => (s.ex || []).forEach(x => { if (!seen.has(x.name)) { seen.add(x.name); mine.push(WK_CUSTOM(x.name, x.unit)); } }));
@@ -4162,12 +4191,12 @@
     return groups;
   }
   // 大類別（胸／背／肩…）：內建動作照表，自己加的動作看名稱猜，或用加入時選的類別
-  const WK_CATS = [['chest', '🏋️ 胸'], ['back', '🦅 背'], ['shoulder', '🏔️ 肩'], ['arm', '💪 手臂'], ['leg', '🦵 腿・臀'], ['core', '🧱 核心'], ['balance', '🧘 平衡'], ['other', '📦 其他']];
+  const WK_CATS = [['chest', '🏋️ 胸'], ['back', '🦅 背'], ['shoulder', '🏔️ 肩'], ['arm', '💪 手臂'], ['leg', '🦵 腿・臀'], ['core', '🧱 核心'], ['balance', '🧘 平衡'], ['mobility', '🤸 伸展・熱身'], ['other', '📦 其他']];
   const WK_CAT_OF = { '槓鈴臥推': 'chest', '上斜啞鈴臥推': 'chest', '啞鈴臥推': 'chest', '坐姿划船': 'back', '滑輪下拉': 'back', '引體向上': 'back', '槓鈴划船': 'back', '單槓懸吊': 'back',
     '啞鈴肩推': 'shoulder', '啞鈴二頭彎舉': 'arm', '繩索三頭下壓': 'arm', '過頭三頭伸展': 'arm', '錘式彎舉': 'arm', '槓鈴深蹲': 'leg', '羅馬尼亞硬舉': 'leg', '腿推機': 'leg', '腿後勾': 'leg',
     '站姿提踵': 'leg', '傳統硬舉': 'leg', '分腿蹲': 'leg', '臀推': 'leg', '靠牆深蹲': 'leg', '死蟲式': 'core', '棒式': 'core', '側棒式': 'core', '空心支撐': 'core', '閉眼單腳站立': 'balance', '單腳站立': 'balance' };
-  const WK_CAT_RULES = [['balance', /站立|平衡|單腳站/], ['core', /棒式|捲腹|仰臥起|腹|核心|死蟲|鳥狗|俄羅斯轉體|抬腿|登山/], ['leg', /蹲|腿|臀|硬舉|提踵|弓步|箭步|橋/],
-    ['chest', /臥推|胸|伏地挺身|飛鳥|夾胸|撐體/], ['back', /划船|下拉|引體|背|聳肩|懸吊|超人/], ['shoulder', /肩|側平舉|前平舉|推舉|面拉/], ['arm', /彎舉|三頭|二頭|臂|手腕|錘式/]];
+  const WK_CAT_RULES = [['mobility', /伸展|下犬|毛毛蟲|熊爬|貓牛|開髖|暖身|熱身/], ['balance', /站立|平衡|單腳站/], ['core', /棒式|捲腹|仰臥起|腹|核心|死蟲|鳥狗|俄羅斯轉體|抬腿|登山|攪拌|負重行走|農夫走/], ['leg', /蹲|腿|臀|硬舉|提踵|弓步|箭步|橋/],
+    ['chest', /臥推|胸|伏地挺身|飛鳥|夾胸|撐體/], ['back', /划船|下拉|引體|背|聳肩|懸吊|超人/], ['shoulder', /肩|側平舉|前平舉|推舉|面拉|槓鈴推|過頭推/], ['arm', /彎舉|三頭|二頭|臂|手腕|錘式/]];
   function wkCatOf(name) {
     const m = (S.wkMoveCat || {})[name]; if (m) return m;
     if (WK_CAT_OF[name]) return WK_CAT_OF[name];
@@ -4339,7 +4368,7 @@
     const mon = mondayOf(today()), byDate = {};
     all.forEach(x => { (byDate[x.date] = byDate[x.date] || []).push(x); });
     const dates = Object.keys(byDate).sort().reverse(), wk = dates.filter(d => d >= mon).length;
-    const fmtSet = (x, st) => (x.unit === 'sec' ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} 秒` : `${st.w !== '' && st.w != null ? esc(st.w) : '—'}kg×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
+    const fmtSet = (x, st) => (x.unit === 'sec' ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} 秒` : `${st.w !== '' && st.w != null ? esc(st.w) + (/^[\d.]+$/.test(String(st.w)) ? 'kg' : '') : '—kg'}×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
     const hist = dates.map(date => {
       const ss = byDate[date], exs = [].concat(...ss.map(x => x.s.ex || [])), n = exs.reduce((a, x) => a + (x.sets || []).filter(st => st.done).length, 0), min = ss.reduce((a, x) => a + (num(x.s.min) || 0), 0);
       const pend = Object.keys(S.wkSync || {}).some(k => k.startsWith(date + '|'));
@@ -4411,7 +4440,7 @@
     if (!on) return;
     // 一進來就直接是今天的記錄（今天已經存過就打開那筆，可以繼續加）
     if (!S.wkDraft) wkStartDraft('X', today());
-    $('wk-root').innerHTML = (wkEdit ? wkEditHTML() : '') + (S.wkDraft ? wkRecHTML() : '') + wkWeekHTML() + wkLogHTML();
+    $('wk-root').innerHTML = (wkEdit ? wkEditHTML() : '') + (S.wkDraft ? wkRecHTML() : '') + wkWeekHTML() + wkLogHTML() + wkImportHTML();
   }
   function wkStopTimer() { clearInterval(wkTimer); wkTimer = null; wkTimerOn = false; wkTimerLeft = 0; }
   function wkTick() {
@@ -4479,7 +4508,88 @@
     renderWk();
   }
   const wkScroll = id => setTimeout(() => { const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
+  // ---- 📥 從 LINE 匯入課表紀錄（只寫進這支手機的存檔） ----
+  let wkImp = null, wkImpMsg = '';
+  const wkImpClean = t => String(t).replace(/\([^)]*\)/g, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').trim();
+  function wkImpLine(line) {
+    const t = wkImpClean(line); if (!t || /[？?]/.test(t) || t === '貼圖') return null;
+    const i = t.search(/[：:]/), left = (i >= 0 ? t.slice(0, i) : t).trim(), right = i >= 0 ? t.slice(i + 1).trim() : '';
+    let name = left, r = '', unit = '', m;
+    if ((m = left.match(/^(.*?)\s*(\d+)\s*(?:s|秒)$/i))) { name = m[1]; r = m[2]; unit = 'sec'; }
+    else if ((m = left.match(/^(.*?)\s*[*×xX]\s*(\d+)$/))) { name = m[1]; r = m[2]; }
+    else if ((m = left.match(/^(.*?)\s*\/\s*(\d+)$/))) { name = m[1]; r = m[2]; }
+    else if ((m = left.match(/^(.*?\D)\s*(\d+)(?:\s*[-~～]\s*\d+)?$/))) { name = m[1]; r = m[2]; }
+    name = name.replace(/[\s/*×]+$/, '').trim(); if (!name || name.length > 30) return null;
+    const ws = right && !/^(自身重量|徒手|空手|bw)$/i.test(right) ? right.split('/').map(x => x.trim()).filter(Boolean) : [''];
+    const sets = (unit === 'sec' ? [''] : ws).map(w => {
+      w = /^(自身重量|徒手)$/.test(w) ? '' : w;
+      const k = w.match(/^(\d+(?:\.\d+)?)\s*kg$/i); if (k) w = k[1]; else if (/kg$/i.test(w) && !/kg.+kg/i.test(w)) w = w.replace(/\s*kg$/i, '');
+      return { w, r, done: true };
+    });
+    return Object.assign({ name, sets }, unit ? { unit } : {});
+  }
+  function wkImpParse(text, who) {
+    let date = '', cur = null; const msgs = [];
+    String(text).split(/\r?\n/).forEach(raw => {
+      const line = raw.trim(); let m;
+      if ((m = line.match(/^(\d{4})[.\/-](\d{1,2})[.\/-](\d{1,2})/))) { date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; cur = null; return; }
+      if ((m = line.match(/^(\d{1,2}):(\d{2})\s+(\S+?(?:\([^)]*\))?)\s+(.*)$/))) { cur = { date, who: m[3], lines: [m[4]] }; msgs.push(cur); return; }
+      if (/^\d{1,2}:\d{2}\s/.test(line)) { cur = null; return; }
+      if (cur && line) cur.lines.push(line);
+    });
+    const mine = msgs.filter(x => x.date && x.who.toLowerCase().startsWith(who.toLowerCase()));
+    const out = [];
+    mine.forEach(x => {
+      const ex = x.lines.map(wkImpLine).filter(Boolean); if (!ex.length) return;
+      // 訓練日：找前幾天教練貼出同一份課表的那則，用那天（例如隔天早上才回報）
+      let d = x.date;
+      const first = ex[0].name, src = msgs.filter(o => o !== x && !mine.includes(o) && o.date && o.date <= x.date && o.date >= addDays(x.date, -3) && o.lines.some(l => (wkImpLine(l) || {}).name === first));
+      if (src.length) d = src[src.length - 1].date;
+      const prev = out.find(o => o.date === d);
+      if (prev) ex.forEach(e => { if (!prev.ex.some(p => p.name === e.name)) prev.ex.push(e); }); else out.push({ date: d, ex });
+    });
+    return out;
+  }
+  function wkImportHTML() {
+    const pv = wkImp ? (wkImp.length ? wkImp.map(o => {
+      const has = ((S.workouts || {})[o.date] || {}).X;
+      return `<div class="wk-h-ex" style="display:block"><b>${nice(o.date)}</b>${has ? ' <small class="muted">（這天已有紀錄，會合併、同名動作略過）</small>' : ''}<br>${o.ex.map(x => `${esc(x.name)}：${x.sets.map(st => x.unit === 'sec' ? `${esc(st.r || '—')} 秒` : `${st.w ? esc(st.w) + (/^[\d.]+$/.test(st.w) ? 'kg' : '') : '—'}×${esc(st.r || '—')}`).join('、')}`).join('<br>')}</div>`;
+    }).join('') + `<button type="button" class="btn" style="margin-top:10px" onclick="App.wkImpGo()">✅ 確定匯入這 ${wkImp.length} 天</button>` : '<p class="muted wk-p">找不到這個名字的訓練紀錄，檢查一下名字有沒有打對。</p>') : '';
+    return `<details class="card wk-tpl"${wkImp || wkImpMsg ? ' open' : ''}><summary>📥 從 LINE 匯入課表紀錄</summary>
+      <p class="muted wk-p">把 LINE 群組「匯出聊天紀錄」的文字貼進來，只會抓你自己（下面填的名字）的發言，先預覽、確認後才寫進這支手機的紀錄。不會算運動分數。</p>
+      <div class="wk-line"><label>你的 LINE 名字</label><input type="text" id="wk-imp-who" value="${esc(S.wkLineName || '')}" placeholder="例如 aa38"></div>
+      <textarea id="wk-imp-txt" rows="5" style="width:100%;box-sizing:border-box;font:inherit;font-size:.8rem;border:1.5px solid var(--line);border-radius:12px;padding:8px" placeholder="貼上 LINE 聊天紀錄文字"></textarea>
+      <label class="muted wk-p" style="display:block;margin-top:6px">或直接選 LINE 匯出的 .txt 檔：<input type="file" accept=".txt,text/plain" onchange="App.wkImpFile(this)" style="margin-top:4px;max-width:100%"></label>
+      <button type="button" class="btn ghost" style="margin-top:8px" onclick="App.wkImpPreview()">🔍 預覽要匯入的紀錄</button>
+      ${wkImpMsg ? `<p class="sync-status ok" style="margin:8px 0 0">${esc(wkImpMsg)}</p>` : ''}
+      <div style="margin-top:8px">${pv}</div></details>`;
+  }
   const WK_API = {
+    wkImpFile(inp) {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const r = new FileReader(); r.onload = () => { $('wk-imp-txt').value = String(r.result || ''); App.wkImpPreview(); }; r.readAsText(f);
+    },
+    wkImpPreview() {
+      const who = ($('wk-imp-who').value || '').trim(), txt = $('wk-imp-txt').value || '';
+      if (!who) { toast('先填你的 LINE 名字'); return; }
+      if (!txt.trim()) { toast('先貼上聊天紀錄'); return; }
+      S.wkLineName = who; persist(); wkImpMsg = '';
+      wkImp = wkImpParse(txt, who);
+      const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
+    },
+    wkImpGo() {
+      if (!wkImp || !wkImp.length) return;
+      S.workouts = S.workouts || {}; let nEx = 0;
+      wkImp.forEach(o => {
+        const w = S.workouts[o.date] = S.workouts[o.date] || {};
+        const s = w.X = w.X || { min: 0, at: o.date + 'T12:00:00.000Z', ex: [] };
+        o.ex.forEach(e => { if (s.ex.some(x => x.name === e.name)) return; s.ex.push(e); nEx++; });
+        o.ex.forEach(e => wkRemember(e.name, e.unit || ''));
+        wkQueue(o.date, 'X');
+      });
+      wkImpMsg = `✅ 已匯入 ${wkImp.length} 天、${nEx} 個動作；動作也加進「我學過的動作」了。`;
+      wkImp = null; persist(); refreshStats(); renderWk(); wkCloud(false); toast('📥 LINE 紀錄已匯入');
+    },
     exMode(m) { S.exMode = m === 'plan' ? 'plan' : 'log'; persist(); renderWk(); if (S.exMode === 'log') { sheetRestHome(); fillForm(); renderExWeek(); } $('scroller').scrollTo(0, 0); },
     wkOpen(k, cont) {
       const D = S.wkDraft;
@@ -6558,7 +6668,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.15-6';
+  const APP_VERSION = '2026.12.16-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
