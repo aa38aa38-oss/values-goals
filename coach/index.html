@@ -4434,6 +4434,32 @@
   }
   // ---- 同步到「記帳」試算表的「重訓紀錄」分頁（Sync.gs 的 saveWorkouts） ----
   let wkSyncMsg = '', wkSyncCls = '', wkSyncBusy = false;
+  // 動作改名／合併：舊名的紀錄併到新名（只動到手機裡真的有這些舊名的人）
+  const WK_RENAME = { '全世界伸展': '全世界最好伸展', '全世界伸展（次數）': '全世界最好伸展' };
+  function wkMergeEx(list) {
+    if (!Array.isArray(list)) return false;
+    let hit = false;
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i], to = x && WK_RENAME[x.name]; if (!to) continue;
+      hit = true; const j = list.findIndex((y, k) => k !== i && y.name === to);
+      if (j >= 0) { list[j].sets = (list[j].sets || []).concat(x.sets || []); if (x.done) list[j].done = true; list.splice(i, 1); i--; }
+      else { x.name = to; delete x.unit; delete x.mult; }
+    }
+    return hit;
+  }
+  function wkRenameMigrate() {
+    const dates = []; let hit = false;
+    Object.entries(S.workouts || {}).forEach(([date, w]) => Object.entries(w || {}).forEach(([key, ses]) => { if (ses && wkMergeEx(ses.ex)) { hit = true; wkQueue(date, key); if (!dates.includes(date)) dates.push(date); } }));
+    if (S.wkDraft && wkMergeEx(S.wkDraft.ex)) hit = true;
+    (S.wkPlan || []).forEach(d => { if (d && d.exercises) d.exercises.forEach(x => { if (WK_RENAME[x.name]) { hit = true; x.name = WK_RENAME[x.name]; delete x.unit; } }); if (d && d.exercises) { const seen = new Set(); d.exercises = d.exercises.filter(x => !seen.has(x.name) && seen.add(x.name)); } });
+    Object.keys(WK_RENAME).forEach(n => {
+      if (S.wkMoves && S.wkMoves.includes(n)) { hit = true; S.wkMoves = S.wkMoves.filter(m => m !== n); }
+      ['wkMoveUnit', 'wkMoveCat', 'wkMoveMult', 'wkBestHide'].forEach(k => { if (S[k] && n in S[k]) { hit = true; delete S[k][n]; } });
+    });
+    if (!hit) return;
+    persist();
+    setTimeout(() => { if (dates.length) cloudPush(dates); wkCloud(false); }, 4000);
+  }
   function wkQueue(date, key) { S.wkSync = S.wkSync || {}; S.wkSync[date + '|' + key] = 1; persist(); }
   function wkSyncBox() {
     const pend = Object.keys(S.wkSync || {}).length;
@@ -6656,7 +6682,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.19-4';
+  const APP_VERSION = '2026.12.19-5';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
@@ -6679,6 +6705,7 @@
   load();
   monMigrate();
   ltrMigrate();
+  wkRenameMigrate();
   renderGymBG(); decorBind(); paintBind(); paintUI(); renderSheetLinks(); setTimeout(scheduleNewClear, 1000);
   $('app-ver').textContent = '目前版本：' + APP_VERSION;
   checkUpdate();
