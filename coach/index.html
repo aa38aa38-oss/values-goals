@@ -300,6 +300,14 @@
   .wk-small { margin-top: 12px; font-size: .8rem; color: var(--muted); font-weight: 700; }
   .wk-big { font-size: 1.5rem; font-weight: 900; margin: 2px 0 4px; }
   .wk-sub { font-size: .86rem; color: var(--ink); opacity: .85; margin-bottom: 10px; line-height: 1.5; }
+  .wk-mult { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; font-size: .78rem; color: var(--muted); font-weight: 700; }
+  .wk-mult button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; font: inherit; font-size: .76rem; color: var(--ink); padding: 4px 10px; }
+  .wk-mult button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .wk-ov { position: fixed; inset: 0; z-index: 9999; background: rgba(40, 25, 15, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .wk-ov-box { background: var(--card); border-radius: 18px; padding: 16px; width: 100%; max-width: 380px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; }
+  .wk-ov-box input { font: inherit; font-size: 1rem; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; }
+  .wk-ov-lbl { font-size: .8rem; font-weight: 800; color: var(--ink); margin-top: 6px; }
+  .wk-ov-box .wk-row2 .btn { flex: 1; margin: 0; }
   .wk-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
   .wk-cats button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 700; color: var(--ink); padding: 6px 11px; }
   .wk-cats button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -3464,7 +3472,10 @@
       C = compute();
       const records = dates.filter(d => S.records[d]).map(d => ({ date: d, updatedAt: S.records[d].updatedAt || new Date().toISOString(), points: C.perDay[d] ? C.perDay[d].pts : '', record: S.records[d] }));
       if (!records.length) return;
-      await cloudCall('save', { records });
+      for (let i = 0; ; i++) {
+        try { await cloudCall('save', { records }); break; }
+        catch (e) { if (i < 3 && /鎖定|lock|Lock|逾時|timed out/.test(e.message)) { await new Promise(r => setTimeout(r, 6000)); continue; } throw e; }
+      }
       S.settings.lastSync = new Date().toISOString(); persist();
     } catch (e) { toast('☁️ 雲端存檔失敗：' + e.message); }
   }
@@ -4124,14 +4135,16 @@
     Object.keys(S.workouts || {}).sort().reverse().forEach(d => { const w = S.workouts[d]; WK_ALL.filter(k => w[k]).sort((a, b) => (w[b].at || '').localeCompare(w[a].at || '')).forEach(k => out.push({ date: d, key: k, s: w[k] })); });
     return out;
   }
+  // 重量算法：×1（一般）或 ×2（雙手各拿一個，例如兩個 10kg 啞鈴）；記的是「每手」的重量
+  const wkM = x => (x && (x.mult || (S.wkMoveMult || {})[x.name])) === 2 ? 2 : 1;
   function wkBests() {
     const b = {};
     wkAllSessions().slice().reverse().forEach(({ date, s }) => (s.ex || []).forEach(x => (x.sets || []).forEach(st => {
-      const sec = x.unit === 'sec', w = num(sec ? st.r : st.w); if (st.done && w !== null && w > 0 && (!b[x.name] || w > b[x.name].w)) b[x.name] = { w, date, sec };
+      const sec = x.unit === 'sec', w = num(sec ? st.r : st.w); if (st.done && w !== null && w > 0 && (!b[x.name] || w > b[x.name].w)) b[x.name] = { w, date, sec, mult: sec ? 1 : wkM(x) };
     })));
     return b;
   }
-  const wkBestTxt = b => b.sec ? `${b.w} 秒` : `${b.w} kg`;
+  const wkBestTxt = b => b.sec ? `${b.w} 秒` : b.mult === 2 ? `${b.w} kg ×2` : `${b.w} kg`;
   // 計時動作（記秒數）：unit: 'sec'，每組的秒數存在 r
   const wt = (name, reps, rest, cue) => Object.assign(wx(name, 3, reps, rest, '瑜伽墊／空地', '空地', cue), { unit: 'sec' });
   const WK_TIMED = [
@@ -4218,12 +4231,38 @@
   const wkFind = name => { for (const g of wkLib()) { const x = g.items.find(e => e.name === name); if (x) return x; } return null; };
   const wkRemember = (name, unit) => { if (unit === 'sec') { S.wkMoveUnit = S.wkMoveUnit || {}; S.wkMoveUnit[name] = 'sec'; } if (wkLib().some(g => g.items.some(e => e.name === name))) return; S.wkMoves = S.wkMoves || []; if (!S.wkMoves.includes(name)) S.wkMoves.push(name); };
   // 輸入新動作：問名稱，再問是不是計時動作
-  function wkAskNew() {
-    const name = (prompt('新動作的名稱（之後會出現在「我學過的動作」）') || '').trim().slice(0, 60);
-    if (!name) return null;
-    const ex = wkFind(name);
-    const unit = ex ? (ex.unit || '') : (confirm(`「${name}」是要記「秒數」的計時動作嗎？\n（像棒式、單腳站立）\n\n按「好／確定」＝記秒數\n按「取消」＝記重量和次數`) ? 'sec' : '');
-    return { name, unit };
+  // 輸入新動作：名稱＋「記組數（×1／×2）」或「記秒數」，用按鈕選
+  function wkAskNew(cb) {
+    const old = $('wk-new-ov'); if (old) old.remove();
+    const ov = document.createElement('div'); ov.id = 'wk-new-ov'; ov.className = 'wk-ov';
+    let unit = '', mult = 1;
+    const draw = () => {
+      ov.querySelectorAll('[data-u]').forEach(b => { const on = b.dataset.u === unit; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      ov.querySelectorAll('[data-m]').forEach(b => { const on = +b.dataset.m === mult; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      ov.querySelector('.wk-ov-mult').style.display = unit ? 'none' : '';
+    };
+    ov.innerHTML = `<div class="wk-ov-box" role="dialog" aria-modal="true" aria-label="新增動作">
+      <b>➕ 新動作</b>
+      <input type="text" id="wk-new-name" maxlength="60" placeholder="動作名稱，例如 史密斯握推" autocomplete="off">
+      <div class="wk-ov-lbl">怎麼記？</div>
+      <div class="wk-seg2"><button type="button" data-u="">🏋️ 記組數</button><button type="button" data-u="sec">⏱️ 記秒數</button></div>
+      <div class="wk-ov-mult"><div class="wk-ov-lbl">重量算法</div>
+        <div class="wk-seg2"><button type="button" data-m="1">×1（一般）</button><button type="button" data-m="2">×2 雙手各拿</button></div>
+        <small class="muted">例如兩手各拿 10kg 啞鈴，選 ×2、重量填 10。</small></div>
+      <div class="wk-row2" style="margin-top:12px"><button type="button" class="btn" data-ok>加入</button><button type="button" class="btn ghost" data-no>取消</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { unit = b.dataset.u; draw(); });
+    ov.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mult = +b.dataset.m; draw(); });
+    const done = r => { ov.remove(); cb(r); };
+    ov.querySelector('[data-no]').onclick = () => done(null);
+    ov.querySelector('[data-ok]').onclick = () => {
+      const name = ($('wk-new-name').value || '').trim().slice(0, 60);
+      if (!name) { toast('先輸入動作名稱'); return; }
+      const ex = wkFind(name), u = ex ? (ex.unit || '') : unit;
+      if (!u && mult === 2) { S.wkMoveMult = S.wkMoveMult || {}; S.wkMoveMult[name] = 2; }
+      done({ name, unit: u, mult: u ? 1 : mult });
+    };
+    draw(); setTimeout(() => { try { $('wk-new-name').focus(); } catch (e) {} }, 50);
   }
   function wkLastSets(name) { for (const { s } of wkAllSessions()) { const x = (s.ex || []).find(e => e.name === name); if (x && x.sets && x.sets.length) return x.sets; } return []; }
   function wkPickHTML(ei, cur) {
@@ -4267,7 +4306,7 @@
       const p = prevMap[e.name] || (saved ? [] : wkLastSets(e.name));
       return Object.assign(wkClone(e), { sets: Array.from({ length: saved ? (p.length || e.sets) : e.sets }, (_, i) => (saved ? { w: p[i] ? p[i].w ?? '' : '', r: p[i] ? p[i].r ?? '' : '', done: !!(p[i] && p[i].done) } : wkPre(p[i]))) });
     });
-    if (saved) (saved.ex || []).forEach(x => { if (!ex.some(e => e.name === x.name)) ex.push(Object.assign(wkClone(wkFind(x.name) || WK_CUSTOM(x.name, x.unit)), x.unit ? { unit: x.unit } : {}, { sets: wkClone(x.sets || []) })); });
+    if (saved) (saved.ex || []).forEach(x => { if (!ex.some(e => e.name === x.name)) ex.push(Object.assign(wkClone(wkFind(x.name) || WK_CUSTOM(x.name, x.unit)), x.unit ? { unit: x.unit } : {}, x.mult ? { mult: x.mult } : {}, { sets: wkClone(x.sets || []) })); });
     S.wkDraft = { key, date, where: (S.wkDraft && S.wkDraft.where) || 'gym', ex, min: saved && saved.min ? String(saved.min) : '', minTouched: !!(saved && saved.min) };
     wkMsg = ''; persist(); wkStopTimer();
   }
@@ -4302,6 +4341,7 @@
     const exHTML = D.ex.map((x, ei) => `<div class="wk-ex${x.done ? ' done' : ''}">
       <div class="wk-ex-h">${wkPickHTML(ei, x.name)}<button type="button" class="wk-x" onclick="App.wkExDel(${ei})" aria-label="今天不做${esc(x.name)}">✕</button></div>
       <div class="wk-ex-m">${x.sets.length} 組 × ${esc(x.reps)} · 休息 ${x.restSec} 秒</div>
+      ${wkIsSec(x) ? '' : `<div class="wk-mult"><span>重量</span><button type="button" class="${wkM(x) === 1 ? 'on' : ''}" aria-pressed="${wkM(x) === 1}" onclick="App.wkMult(${ei},1)">×1</button><button type="button" class="${wkM(x) === 2 ? 'on' : ''}" aria-pressed="${wkM(x) === 2}" onclick="App.wkMult(${ei},2)">×2 雙手各拿</button>${wkM(x) === 2 ? '<small>填「每手」的重量</small>' : ''}</div>`}
       ${x.gym && x.gym !== '自訂動作' ? `<div class="wk-ex-m">🏋️ ${esc(x.gym)}</div>` : ''}
       ${x.cue ? `<div class="wk-cue">💡 ${esc(x.cue)}</div>` : ''}
       ${bests[x.name] ? `<div class="wk-best">🏆 你的最佳：${wkBestTxt(bests[x.name])}（${md(bests[x.name].date)}）</div>` : ''}
@@ -4310,7 +4350,7 @@
         <input type="text" inputmode="numeric" id="wk-${ei}-${si}-r" value="${esc(s.r)}" placeholder="${wkPh(x, si, 'r', '秒')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${ei},${si},'r',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組秒數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>秒</span>
         <button type="button" class="wk-sw${wkSw && wkSw.ei === ei && wkSw.si === si ? ' on' : ''}" id="wk-sw-${ei}-${si}" onclick="App.wkSw(${ei},${si})">${wkSw && wkSw.ei === ei && wkSw.si === si ? '⏹ ' + wkSwSec() + ' 秒' : '▶ 碼錶'}</button></div>` : `<div class="wk-set">
         <span class="wk-no">${si + 1}</span>
-        <input type="text" inputmode="decimal" id="wk-${ei}-${si}-w" value="${esc(s.w)}" placeholder="${wkPh(x, si, 'w', 'kg')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${ei},${si},'w',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>kg ×</span>
+        <input type="text" inputmode="decimal" id="wk-${ei}-${si}-w" value="${esc(s.w)}" placeholder="${wkPh(x, si, 'w', 'kg')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${ei},${si},'w',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組重量（公斤）" oninput="App.wkIn(${ei},${si},'w',this.value)"><span>${wkM(x) === 2 ? 'kg×2' : 'kg'} ×</span>
         <input type="text" inputmode="numeric" id="wk-${ei}-${si}-r" value="${esc(s.r)}" placeholder="${wkPh(x, si, 'r', '次')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${ei},${si},'r',this)" aria-label="${esc(x.name)} 第 ${si + 1} 組次數" oninput="App.wkIn(${ei},${si},'r',this.value)"><span>下</span></div>`).join('')}
       <div class="wk-row2"><button type="button" class="wk-mini" onclick="App.wkSet(${ei},1)">＋ 加一組</button><button type="button" class="wk-mini" onclick="App.wkSet(${ei},-1)"${x.sets.length <= 1 ? ' disabled' : ''}>－ 減一組</button></div>
       <button type="button" class="wk-exdone${x.done ? ' on' : ''}" onclick="App.wkExDone(${ei})" aria-pressed="${!!x.done}">${x.done ? `✅ 完成了・記 ${x.sets.filter(st => st.done).length} 組（點一下可以取消）` : '✔️ 這個動作完成（只記有填的組）'}</button>
@@ -4376,7 +4416,7 @@
       return `<div class="wk-h"><div class="wk-h-row" onclick="App.wkHist('${date}')"><span class="t">${nice(date)}${tag}<small>${exs.length} 個動作 · 完成 ${n} 組${min ? ' · ' + min + ' 分鐘' : ''}</small><small class="wk-h-names">${exs.map(x => esc(x.name)).join('、')}</small></span>
         <button type="button" class="wk-x" onclick="event.stopPropagation();App.wkDelAsk('${date}')" aria-label="刪除">🗑️</button></div>
         ${wkDelAsk === date ? `<div class="wk-del">確定刪除 ${nice(date)} 的重訓紀錄？（那天運動紀錄裡的「重訓」也會一起刪掉）<div class="wk-row2"><button type="button" class="wk-mini danger" onclick="App.wkDelDay('${date}')">確定刪除</button><button type="button" class="wk-mini" onclick="App.wkDelAsk('')">取消</button></div></div>` : ''}
-        ${wkOpenHist === date ? `<div class="wk-h-detail">${[].concat(...ss.map(o => (o.s.ex || []).map((x, xi) => `<div class="wk-h-ex"><span><b>${esc(x.name)}</b>：${(x.sets || []).map(st => fmtSet(x, st)).join('、')}</span><button type="button" class="wk-x" onclick="App.wkHistExDel('${date}','${o.key}',${xi})" aria-label="刪除這天的${esc(x.name)}">🗑️</button></div>`))).join('')}</div>` : ''}</div>`;
+        ${wkOpenHist === date ? `<div class="wk-h-detail">${[].concat(...ss.map(o => (o.s.ex || []).map((x, xi) => `<div class="wk-h-ex"><span><b>${esc(x.name)}</b>${x.mult === 2 ? '（雙手各）' : ''}：${(x.sets || []).map(st => fmtSet(x, st)).join('、')}</span><button type="button" class="wk-x" onclick="App.wkHistExDel('${date}','${o.key}',${xi})" aria-label="刪除這天的${esc(x.name)}">🗑️</button></div>`))).join('')}</div>` : ''}</div>`;
     }).join('');
     return `<div class="card"><h2>📈 進度與紀錄</h2>
       <div class="wk-stats"><div><b>${dates.length}</b><small>總訓練天數</small></div><div><b>${wk}</b><small>本週天數</small></div><div><b>${bl.length}</b><small>有最佳紀錄的動作</small></div></div>
@@ -4412,7 +4452,7 @@
         const sessions = keys.slice(b, b + 5).map(k => {
           const [date, key] = k.split('|'), w = ((S.workouts || {})[date] || {})[key], d = wkDay(key);
           if (!w) return { date, key, removed: true };
-          const sets = []; (w.ex || []).forEach(x => (x.sets || []).forEach((st, i) => sets.push(x.unit === 'sec' ? { exercise: x.name, set: i + 1, w: '', r: '', sec: st.r ?? '', done: !!st.done } : { exercise: x.name, set: i + 1, w: st.w ?? '', r: st.r ?? '', done: !!st.done })));
+          const sets = []; (w.ex || []).forEach(x => (x.sets || []).forEach((st, i) => sets.push(x.unit === 'sec' ? { exercise: x.name, set: i + 1, w: '', r: '', sec: st.r ?? '', done: !!st.done } : { exercise: x.mult === 2 ? x.name + '（雙手各）' : x.name, set: i + 1, w: st.w ?? '', r: st.r ?? '', done: !!st.done })));
           return { date, key, title: d ? d.title : '', min: w.min || '', sets };
         });
         const data = await cloudCall('saveWorkouts', { sessions });
@@ -4477,7 +4517,7 @@
         <input type="text" inputmode="numeric" id="wkq-r" value="${esc(s.r)}" placeholder="${wkPh(x, st, 'r', '0')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${e},${st},'r',this)" oninput="App.wkIn(${e},${st},'r',this.value)">
         <button type="button" onclick="App.wkQAdj('r',5)">＋5</button><button type="button" onclick="App.wkQAdj('r',10)">＋10</button></div>
         <button type="button" class="wkq-sw${wkSw && wkSw.ei === e && wkSw.si === st ? ' on' : ''}" id="wk-sw-${e}-${st}" onclick="App.wkSw(${e},${st})">${wkSw && wkSw.ei === e && wkSw.si === st ? '⏹ ' + wkSwSec() + ' 秒（按一下停止）' : '▶ 開始碼錶'}</button></div>` : `
-      <div class="wkq-field"><label>重量（kg）</label>
+      <div class="wkq-field"><label>${wkM(x) === 2 ? '重量（每手 kg，×2 雙手）' : '重量（kg）'}</label>
         <div class="wkq-row"><button type="button" onclick="App.wkQAdj('w',-2.5)">−2.5</button><button type="button" onclick="App.wkQAdj('w',-1)">−1</button>
         <input type="text" inputmode="decimal" id="wkq-w" value="${esc(s.w)}" placeholder="${wkPh(x, st, 'w', '0')}" onpointerdown="App.wkTap(this)" onfocus="App.wkFocus(${e},${st},'w',this)" oninput="App.wkIn(${e},${st},'w',this.value)">
         <button type="button" onclick="App.wkQAdj('w',1)">＋1</button><button type="button" onclick="App.wkQAdj('w',2.5)">＋2.5</button></div></div>
@@ -4627,16 +4667,25 @@
       const D = S.wkDraft; if (!D) return;
       const v = $('wk-new-pick').value, n = Math.min(10, Math.max(1, parseInt($('wk-new-sets').value, 10) || 3));
       if (!v) return;
-      const nw = v === '__new' ? wkAskNew() : { name: v, unit: '' };
-      if (!nw) { $('wk-new-pick').value = ''; return; } const name = nw.name;
+      if (v === '__new') { wkAskNew(nw => { if (!nw) { const s2 = $('wk-new-pick'); if (s2) s2.value = ''; return; } App.wkExAddNamed(nw, n, true); }); return; }
+      App.wkExAddNamed({ name: v, unit: '' }, n, false);
+    },
+    wkExAddNamed(nw, n, isNew) {
+      const D = S.wkDraft; if (!D) return; const name = nw.name;
       if (D.ex.some(x => x.name === name)) { $('wk-new-pick').value = ''; toast(`今天已經有「${name}」了`); return; }
-      if (v === '__new' && wkAddCat && !WK_CAT_OF[name]) { S.wkMoveCat = S.wkMoveCat || {}; S.wkMoveCat[name] = wkAddCat; }
+      if (isNew && wkAddCat && !WK_CAT_OF[name]) { S.wkMoveCat = S.wkMoveCat || {}; S.wkMoveCat[name] = wkAddCat; }
       wkRemember(name, nw.unit);
       const last = wkLastSets(name);
-      D.ex.push(Object.assign(wkClone(wkFind(name) || WK_CUSTOM(name, nw.unit)), { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) }));
+      D.ex.push(Object.assign(wkClone(wkFind(name) || WK_CUSTOM(name, nw.unit)), nw.mult === 2 ? { mult: 2 } : {}, { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) }));
       persist(); renderWk(); toast(`已加入「${name}」，直接填重量和次數`);
       // 跳到剛加的動作，直接登記
       setTimeout(() => { const all = document.querySelectorAll('#wk-rec .wk-ex'), el = all[all.length - 1]; if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
+    },
+    wkMult(ei, m) {
+      const x = S.wkDraft && S.wkDraft.ex[ei]; if (!x) return;
+      x.mult = m === 2 ? 2 : 1; S.wkMoveMult = S.wkMoveMult || {};
+      if (x.mult === 2) S.wkMoveMult[x.name] = 2; else delete S.wkMoveMult[x.name];
+      persist(); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
     },
     wkCat(k) {
       const D = S.wkDraft; if (!D) return;
@@ -4655,13 +4704,17 @@
     wkSwap(ei, v) {
       const D = S.wkDraft, x = D && D.ex[ei]; if (!x) return;
       const y = $('scroller').scrollTop, back = () => { renderWk(); $('scroller').scrollTop = y; };
-      let name = v, unit = '';
-      if (v === '__new') { const nw = wkAskNew(); if (!nw) return back(); name = nw.name; unit = nw.unit; }
+      if (v === '__new') { wkAskNew(nw => { if (!nw) return back(); App.wkSwapTo(ei, nw.name, nw.unit, nw.mult); }); return; }
+      App.wkSwapTo(ei, v, '', 0);
+    },
+    wkSwapTo(ei, name, unit, mult) {
+      const D = S.wkDraft, x = D && D.ex[ei]; if (!x) return;
+      const y = $('scroller').scrollTop, back = () => { renderWk(); $('scroller').scrollTop = y; };
       if (name === x.name) return back();
       if (D.ex.some((e, i) => i !== ei && e.name === name)) { toast(`今天已經有「${name}」了`); return back(); }
       const def = wkFind(name) || WK_CUSTOM(name, unit), last = wkLastSets(name), n = x.sets.length;
       wkRemember(name, unit);
-      D.ex[ei] = Object.assign(wkClone(def), { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) });
+      D.ex[ei] = Object.assign(wkClone(def), mult === 2 ? { mult: 2 } : {}, { sets: Array.from({ length: n }, (_, i) => wkPre(last[i])) });
       persist(); back(); toast(`今天改做「${name}」（只影響今天，不改課表）`);
     },
     wkQ(on) {
@@ -4703,7 +4756,7 @@
     },
     wkSave() {
       const D = S.wkDraft; if (!D) return;
-      const ex = D.ex.map(x => ({ name: x.name, ...(wkIsSec(x) ? { unit: 'sec' } : {}), sets: x.sets.map(s => { const w = String(s.w || '').trim(), r = String(s.r || '').trim(); return { w, r, done: !!s.done || w !== '' || r !== '' }; }).filter(s => s.w !== '' || s.r !== '') })).filter(x => x.sets.length);
+      const ex = D.ex.map(x => ({ name: x.name, ...(wkIsSec(x) ? { unit: 'sec' } : wkM(x) === 2 ? { mult: 2 } : {}), sets: x.sets.map(s => { const w = String(s.w || '').trim(), r = String(s.r || '').trim(); return { w, r, done: !!s.done || w !== '' || r !== '' }; }).filter(s => s.w !== '' || s.r !== '') })).filter(x => x.sets.length);
       if (!ex.length) { wkMsg = '先填入至少一組的重量、次數或秒數，再儲存。'; const m = $('wk-msg'); if (m) m.textContent = wkMsg; return; }
       const min = Math.min(600, Math.max(0, Math.round(num(D.minTouched ? D.min : wkEstMin(D.ex)) || 0)));
       if (!min && !confirm('沒有填分鐘數，這次不會放進運動紀錄（也不會算運動經驗值）。還是要儲存嗎？')) return;
@@ -6587,7 +6640,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.16-2';
+  const APP_VERSION = '2026.12.19-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
