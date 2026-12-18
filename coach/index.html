@@ -4439,7 +4439,7 @@
     const pend = Object.keys(S.wkSync || {}).length;
     const msg = wkSyncMsg || (!cloudOn() ? '還沒設定雲端（設定頁的 Apps Script 網址和暗號），先存在手機裡。' : pend ? `有 ${pend} 次訓練還沒同步到試算表` : '✅ 都已同步到試算表的「重訓紀錄」分頁');
     return `${wkGsNote()}<div class="sync-box" style="margin-top:12px">
-      <button type="button" class="btn secondary" onclick="App.wkSync()"${wkSyncBusy ? ' disabled' : ''}>☁️ 同步到記帳試算表（重訓紀錄）</button>
+      <button type="button" class="btn" onclick="App.wkSync()"${wkSyncBusy ? ' disabled' : ''}>☁️ 同步到記帳試算表（重訓紀錄）</button>
       <div class="sync-status ${wkSyncMsg ? wkSyncCls : pend && cloudOn() ? 'err' : ''}" id="wk-sync-status">${esc(msg)}</div>
       ${S.wkSheetLink ? `<a class="btn wk-sheet-open" href="${esc(S.wkSheetLink)}" target="_blank" rel="noopener">📄 打開「重訓紀錄」分頁</a>` : ''}
       <button type="button" class="wk-mini" style="margin-top:8px" onclick="App.wkSyncAll()">🔁 全部重新同步</button>
@@ -6656,7 +6656,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.19-3';
+  const APP_VERSION = '2026.12.19-4';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
