@@ -387,6 +387,11 @@
   .wk-h3 { font-size: .92rem; margin: 14px 0 6px; }
   .wk-best-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }
   .wk-best-row { align-items: center; }
+  .wk-best-box summary { cursor: pointer; list-style: none; }
+  .wk-best-box summary::-webkit-details-marker { display: none; }
+  .wk-best-box summary small { font-weight: 600; color: var(--muted); font-size: .78rem; }
+  .wk-best-box summary::after { content: ' ▾'; color: var(--muted); }
+  .wk-best-box[open] summary::after { content: ' ▴'; }
   .wk-best-row small { color: var(--muted); }
   .wk-best-del { min-width: 30px; height: 30px; margin-left: 8px; font-size: .8rem; }
   .wk-h { border-bottom: 1px dashed var(--line); }
@@ -4294,7 +4299,7 @@
   function wkFillHint(x, si) { const s = x.sets[si]; ['w', 'r'].forEach(k => { if ((s[k] === '' || s[k] == null) && wkHint(x, si, k)) s[k] = wkHint(x, si, k); s['a' + k] = false; }); }
   const wkEstMin = ex => { const sec = ex.reduce((a, x) => a + x.sets.reduce((b, st) => b + (num(x.restSec) || 60) + (wkIsSec(x) ? (num(st.r) || 45) : 40), 0), 0); return Math.max(5, Math.round(sec / 60 / 5) * 5); };
 
-  let wkTimer = null, wkTimerLeft = 0, wkTimerOn = false, wkEdit = null, wkEdDay = 0, wkOpenHist = '', wkDelAsk = '', wkMsg = '', wkMinT = null;
+  let wkTimer = null, wkTimerLeft = 0, wkTimerOn = false, wkEdit = null, wkEdDay = 0, wkOpenHist = '', wkDelAsk = '', wkMsg = '', wkMinT = null, wkBestOpen = false;
   function wkStartDraft(key, date) {
     const day = wkDay(key); if (!day) return;
     date = date || today();
@@ -4419,11 +4424,12 @@
     }).join('');
     return `<div class="card"><h2>📈 進度與紀錄</h2>
       <div class="wk-stats"><div><b>${dates.length}</b><small>總訓練天數</small></div><div><b>${wk}</b><small>本週天數</small></div><div><b>${bl.length}</b><small>有最佳紀錄的動作</small></div></div>
-      <h3 class="wk-h3">🏆 個人最佳（單組最重／計時最久）</h3>
+      <details class="wk-best-box"${wkBestOpen || wkBestAskName ? ' open' : ''} ontoggle="App.wkBestOpen(this.open)"><summary class="wk-h3">🏆 個人最佳<small>${bl.length ? `（${bl.length} 個動作・點開看）` : ''}</small></summary>
+      <p class="muted wk-p" style="margin:0 0 4px">單組最重／計時最久</p>
       ${bl.length ? bl.map(([n, b], i) => `<div class="wk-best-row"><span>${esc(n)}</span><span><b>${wkBestTxt(b)}</b> <small>${md(b.date)}</small></span></div>
         ${wkBestAskName === n ? `<div class="wk-del">要怎麼刪除「${esc(n)}」？
           <div class="wk-row2" style="flex-wrap:wrap"><button type="button" class="wk-mini" onclick="App.wkBestHide(${i})">只從最佳清單移除</button><button type="button" class="wk-mini danger" onclick="App.wkBestPurge(${i})">連歷史紀錄裡這個動作一起刪</button><button type="button" class="wk-mini" onclick="App.wkBestAsk(-1)">取消</button></div>
-          <small class="muted">「只從清單移除」：歷史不動，之後再練這個動作會重新出現。「連歷史一起刪」：每次訓練裡這個動作的組數都刪掉（也會同步刪試算表）。</small></div>` : ''}`).join('') : '<p class="muted wk-p">有填重量的組才會算進最佳。</p>'}
+          <small class="muted">「只從清單移除」：歷史不動，之後再練這個動作會重新出現。「連歷史一起刪」：每次訓練裡這個動作的組數都刪掉（也會同步刪試算表）。</small></div>` : ''}`).join('') : '<p class="muted wk-p">有填重量的組才會算進最佳。</p>'}</details>
       <h3 class="wk-h3">🗂️ 歷史紀錄</h3>${hist}${wkSyncBox()}</div>`;
   }
   // ---- 同步到「記帳」試算表的「重訓紀錄」分頁（Sync.gs 的 saveWorkouts） ----
@@ -4750,6 +4756,7 @@
     wkQRest(sec) { if (!sec) { wkStopTimer(); wkqRender(); return; } wkTimerLeft += sec; wkTick(); },
     wkQSave() { wkqOn = false; wkqRender(); App.wkSave(); },
     wkGsCheck(m) { wkGsCheck(m); },
+    wkBestOpen(o) { wkBestOpen = !!o; },
     wkMin(v) {
       const D = S.wkDraft; if (!D) return; D.min = v; D.minTouched = true; persist();
       clearTimeout(wkMinT); wkMinT = setTimeout(() => { if (S.wkDraft === D && D.ex.some(x => x.done)) App.wkSave(true, '⏳ 已更新分鐘數'); }, 1200);
@@ -6649,7 +6656,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.19-2';
+  const APP_VERSION = '2026.12.19-3';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
