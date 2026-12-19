@@ -289,6 +289,7 @@
   .wk-seg { display: flex; gap: 6px; background: #fff; border-radius: 16px; padding: 5px; margin-bottom: 12px; box-shadow: var(--shadow); }
   .wk-seg button, .wk-seg2 button { flex: 1; border: none; background: none; font: inherit; font-weight: 700; padding: 10px 4px; border-radius: 12px; color: var(--muted); min-height: 44px; }
   .wk-seg button.on, .wk-seg2 button.on { background: var(--primary); color: #fff; }
+  .wk-seg2 button { flex: 1 0 auto; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
   #view-exercise.wk-on > :not(.wk-seg):not(#wk-root) { display: none !important; }
   #view-exercise:not(.wk-on) > #wk-root { display: none; }
   .wk-hero { background: linear-gradient(135deg, #fff 0%, var(--primary-soft) 100%); }
@@ -314,6 +315,8 @@
   .wk-pickday-t { margin-top: 10px; font-size: .78rem; font-weight: 800; color: var(--ink); }
   .wk-pickday { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: .74rem; color: var(--muted); font-weight: 700; }
   .wk-pickday button { flex: 1; min-width: 0; border: 1.5px solid var(--line); background: #fff; border-radius: 10px; font: inherit; font-size: .64rem; color: var(--ink); padding: 5px 2px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wk-pickday.wrap { flex-wrap: wrap; }
+  .wk-pickday.wrap button { flex: 1 0 auto; overflow: visible; padding: 5px 8px; font-size: .7rem; }
   .wk-pickday button b { display: block; font-size: .95rem; color: var(--primary); }
   .wk-pickday button.on { border-color: var(--primary); background: var(--primary-soft); }
   .wk-steps, .wk-stepbar { margin-top: 10px; background: var(--ok-soft); color: #2d7a4f; border-radius: 12px; padding: 8px 10px; font-size: .8rem; line-height: 1.45; }
@@ -341,7 +344,7 @@
   .wk-line { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: .86rem; }
   .wk-line label { white-space: nowrap; font-weight: 700; }
   .wk-line input { flex: 1; min-width: 0; }
-  .wk-seg2 { display: flex; gap: 4px; background: var(--bg); border-radius: 14px; padding: 4px; margin: 8px 0; }
+  .wk-seg2 { display: flex; flex-wrap: wrap; gap: 4px; background: var(--bg); border-radius: 14px; padding: 4px; margin: 8px 0; }
   .wk-timer { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; background: var(--bg); border-radius: 14px; padding: 8px; font-size: .82rem; font-weight: 700; }
   .wk-timer button { border: 1.5px solid var(--line); background: #fff; border-radius: 10px; font: inherit; font-weight: 700; padding: 6px 7px; min-height: 36px; }
   .wk-timer .wk-x { min-width: 30px; height: 30px; background: #fff; }
@@ -4082,7 +4085,7 @@
   // 遊戲平衡：重訓本身不加新的計分項目。儲存時只是在那天的運動紀錄放一筆「重訓 X 分鐘」（同一天同一課重存會覆蓋，不會重複加），
   // 經驗值／紀律分照原本「記錄運動」「運動達 N 分鐘」的規則算；沒排重訓的日子不會因此扣分。
   const WK_KEYS = ['A', 'B', 'C', 'D'];
-  const WK_ALL = ['A', 'B', 'C', 'D', 'X']; // X = 自選組合（自己挑今天要練的動作）
+  const WK_ALL = ['A', 'B', 'C', 'D', 'E', 'X']; // X = 自選組合（自己挑今天要練的動作）
   const wx = (name, sets, reps, restSec, gym, home, cue) => ({ name, sets, reps, restSec, gym, home, cue });
   const WK_DEFAULT = [
     { key: 'A', weekday: '週二', title: '上半身', focus: '胸 · 背 · 肩 · 手臂', exercises: [
@@ -4111,6 +4114,13 @@
       wx('臀推', 3, '10–12 下', 90, '槓鈴 + 長凳', '徒手或啞鈴臀推（背靠沙發）', '頂端夾緊屁股停一秒，下巴微收。'),
       wx('錘式彎舉', 2, '10–12 下', 60, '啞鈴', '啞鈴（同左）', '手掌相對，像握錘子一樣彎舉。'),
       wx('死蟲式', 3, '每邊 8 下', 60, '瑜伽墊', '瑜伽墊（同左）', '下背貼緊地板，對側手腳慢慢伸出去，核心訓練不用重量。')] },
+    { key: 'E', weekday: '任何一天', title: '核心與伸展', focus: '核心 · 伸展 · 熱身', exercises: [
+      Object.assign(wx('棒式', 3, '30–60 秒', 60, '瑜伽墊', '瑜伽墊', '手肘在肩膀正下方，身體一直線，屁股不要翹高或塌腰。'), { unit: 'sec' }),
+      Object.assign(wx('側棒式', 2, '每邊 20–40 秒', 45, '瑜伽墊', '瑜伽墊', '手肘在肩膀正下方，髖部抬高成一直線，左右各做一次。'), { unit: 'sec' }),
+      wx('死蟲式', 3, '每邊 8 下', 60, '瑜伽墊', '瑜伽墊', '下背貼緊地板，對側手腳慢慢伸出去。'),
+      wx('下犬式', 1, '12 下', 30, '瑜伽墊', '瑜伽墊', '手推地、屁股往上，腳跟往地板壓。'),
+      wx('全世界最好伸展', 1, '10 下', 30, '瑜伽墊', '瑜伽墊', '弓箭步手撐地，轉身手往天花板伸。'),
+      wx('毛毛蟲', 1, '3 下', 30, '空地', '空地', '彎腰手撐地往前爬成棒式，再走回來。')] },
   ];
   // 固定七天節奏（週一～週日）
   const WK_WEEK = [
@@ -4123,7 +4133,11 @@
     { wd: '週日', kind: 'strength', key: 'D' },
   ];
   const wkClone = o => JSON.parse(JSON.stringify(o));
-  const wkPlan = () => (Array.isArray(S.wkPlan) && S.wkPlan.length === 4 ? S.wkPlan : WK_DEFAULT);
+  const wkPlan = () => {
+    if (!(Array.isArray(S.wkPlan) && S.wkPlan.length >= 4)) return WK_DEFAULT;
+    const miss = WK_DEFAULT.filter(d => !S.wkPlan.some(p => p.key === d.key));
+    return miss.length ? S.wkPlan.concat(wkClone(miss)) : S.wkPlan;
+  };
   const WK_FREE = { key: 'X', weekday: '任何一天', title: '重訓', focus: '想練哪裡就練哪裡', exercises: [] };
   const wkDay = k => k === 'X' ? WK_FREE : wkPlan().find(d => d.key === k);
   const wkLetter = k => k === 'X' ? '自' : k;
@@ -4375,7 +4389,7 @@
         <div class="wk-cats" id="wk-cats">${wkCatChips()}</div>
         <div class="wk-line"><select id="wk-new-pick" class="wk-pick" onchange="App.wkExAdd()">${wkAddOpts(D)}</select><input type="number" inputmode="numeric" id="wk-new-sets" value="3" min="1" max="10" style="max-width:56px;text-align:center"><span>組</span></div>
         <p class="muted wk-p" style="margin:4px 0 0">選好動作就會直接加進今天，組數用右邊的數字。</p>
-        <div class="wk-pickday" style="margin-top:10px"><span>套用範本：</span>${wkPlan().map(d => `<button type="button" onclick="App.wkAddDay('${d.key}')">${esc(d.title)}</button>`).join('')}</div></div>
+        <div class="wk-pickday wrap" style="margin-top:10px"><span>套用範本：</span>${wkPlan().map(d => `<button type="button" onclick="App.wkAddDay('${d.key}')">${esc(d.title)}</button>`).join('')}</div></div>
       <div class="wk-line wk-minline"><label>⏳ 這次練了大約</label><input type="number" inputmode="numeric" value="${esc(D.minTouched ? D.min : wkEstMin(D.ex))}" oninput="App.wkMin(this.value)"><span>分鐘</span></div>
       <p class="muted wk-p">每按一次「✔️ 這個動作完成」就會自動登記，${D.date === today() ? '今天' : nice(D.date)} 的運動紀錄會放一筆「重訓 X 分鐘」（經驗值和紀律分照原本的運動規則算，不會多加）。取消完成，那個動作也會從紀錄拿掉。</p>
       <div class="wk-msg" id="wk-msg" role="alert">${esc(wkMsg)}</div>
@@ -6682,7 +6696,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.19-5';
+  const APP_VERSION = '2026.12.19-6';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
