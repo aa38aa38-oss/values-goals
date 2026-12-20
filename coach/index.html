@@ -390,6 +390,8 @@
   .wk-h3 { font-size: .92rem; margin: 14px 0 6px; }
   .wk-best-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }
   .wk-best-row { align-items: center; }
+  .wk-stale { background: #fff4d6; border: 1.5px solid #f0c96a; border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: .84rem; font-weight: 700; color: var(--ink); }
+  .wk-stale .wk-row2 { margin-top: 8px; }
   .wk-best-box summary { cursor: pointer; list-style: none; }
   .wk-best-box summary::-webkit-details-marker { display: none; }
   .wk-best-box summary small { font-weight: 600; color: var(--muted); font-size: .78rem; }
@@ -4313,6 +4315,8 @@
   function wkFillHint(x, si) { const s = x.sets[si]; ['w', 'r'].forEach(k => { if ((s[k] === '' || s[k] == null) && wkHint(x, si, k)) s[k] = wkHint(x, si, k); s['a' + k] = false; }); }
   const wkEstMin = ex => { const sec = ex.reduce((a, x) => a + x.sets.reduce((b, st) => b + (num(x.restSec) || 60) + (wkIsSec(x) ? (num(st.r) || 45) : 40), 0), 0); return Math.max(5, Math.round(sec / 60 / 5) * 5); };
 
+  let wkStale = false;
+  const wkPendingN = D => (D && D.ex || []).filter(x => !x.done && x.sets.some(s => (s.w !== '' && s.w != null) || (s.r !== '' && s.r != null))).length;
   let wkTimer = null, wkTimerLeft = 0, wkTimerOn = false, wkEdit = null, wkEdDay = 0, wkOpenHist = '', wkDelAsk = '', wkMsg = '', wkMinT = null, wkBestOpen = false;
   function wkStartDraft(key, date) {
     const day = wkDay(key); if (!day) return;
@@ -4327,7 +4331,7 @@
     });
     if (saved) (saved.ex || []).forEach(x => { if (!ex.some(e => e.name === x.name)) ex.push(Object.assign(wkClone(wkFind(x.name) || WK_CUSTOM(x.name, x.unit)), x.unit ? { unit: x.unit } : {}, x.mult ? { mult: x.mult } : {}, { sets: wkClone(x.sets || []) })); });
     if (saved) { const names = new Set((saved.ex || []).map(x => x.name)); ex.forEach(x => { if (names.has(x.name) && x.sets.some(st => st.w !== '' || st.r !== '')) { x.done = true; x.sets.forEach(st => { st.done = st.w !== '' || st.r !== ''; }); } }); }
-    S.wkDraft = { key, date, where: (S.wkDraft && S.wkDraft.where) || 'gym', ex, min: saved && saved.min ? String(saved.min) : '', minTouched: !!(saved && saved.min) };
+    S.wkDraft = { key, date, seen: today(), where: (S.wkDraft && S.wkDraft.where) || 'gym', ex, min: saved && saved.min ? String(saved.min) : '', minTouched: !!(saved && saved.min) };
     wkMsg = ''; persist(); wkStopTimer();
   }
 
@@ -4380,6 +4384,8 @@
       <div class="wk-subrow"><p class="muted wk-p">本週已練 <b class="wk-wkdays">${wkDaysThisWeek()}</b> 天 · 已完成 ${exDone} / ${D.ex.length} 個動作</p>
         ${D.ex.length ? `<button type="button" class="wkq-mini" onclick="App.wkQ()" aria-label="快速登記模式：一次只看一組">⚡ 快速登記</button>` : ''}</div>
       ${wkGsNote()}
+      ${wkStale && D.date !== today() ? `<div class="wk-stale">⚠️ ${md(D.date)} 還有 ${wkPendingN(D)} 個動作填了數字、但還沒按「完成」
+        <div class="wk-row2"><button type="button" class="wk-mini" onclick="App.wkStale(false)">繼續完成 ${md(D.date)}</button><button type="button" class="wk-mini" onclick="App.wkStale(true)">不要了，改記今天</button></div></div>` : ''}
       <div class="wk-line"><label>📅 日期</label><input type="date" value="${D.date}" max="${today()}" onchange="App.wkDate(this.value)"></div>
       ${D.ex.length ? `      <div class="wk-timer"><span>⏱️ 休息</span>${[60, 90, 120, 180].map(s => `<button type="button" onclick="App.wkTimer(${s})">${s}</button>`).join('')}
         <b id="wk-time" role="timer" class="${wkTimerOn && wkTimerLeft <= 0 ? 'up' : ''}">${wkTimerText()}</b>${wkTimerOn ? '<button type="button" class="wk-x" onclick="App.wkTimer(0)" aria-label="停止計時">✕</button>' : ''}</div>
@@ -4524,6 +4530,12 @@
     $('exm-log').classList.toggle('on', !on); $('exm-plan').classList.toggle('on', on);
     if (!on) return;
     // 一進來就直接是今天的記錄（今天已經存過就打開那筆，可以繼續加）
+    // 每天第一次打開：日期自動換成今天；前一次有填了但還沒按「完成」的動作才留著並提醒
+    const D0 = S.wkDraft;
+    if (D0 && D0.seen !== today()) {
+      if (D0.date !== today() && !wkPendingN(D0)) wkStartDraft('X', today());
+      else { wkStale = D0.date !== today(); D0.seen = today(); persist(); }
+    }
     if (!S.wkDraft) wkStartDraft('X', today());
     $('wk-root').innerHTML = (wkEdit ? wkEditHTML() : '') + (S.wkDraft ? wkRecHTML() : '') + wkWeekHTML() + wkLogHTML();
   }
@@ -4796,6 +4808,7 @@
     wkQRest(sec) { if (!sec) { wkStopTimer(); wkqRender(); return; } wkTimerLeft += sec; wkTick(); },
     wkQSave() { wkqOn = false; wkqRender(); App.wkSave(); },
     wkGsCheck(m) { wkGsCheck(m); },
+    wkStale(toToday) { wkStale = false; if (toToday) wkStartDraft('X', today()); renderWk(); },
     wkBestOpen(o) { wkBestOpen = !!o; },
     wkMin(v) {
       const D = S.wkDraft; if (!D) return; D.min = v; D.minTouched = true; persist();
@@ -6696,7 +6709,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.19-6';
+  const APP_VERSION = '2026.12.20-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
