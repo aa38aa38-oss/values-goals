@@ -2066,7 +2066,7 @@
       return `<g pointer-events="none"><circle cx="${x}" cy="${cy}" r="${r}" fill="none" stroke="#ffd36a" stroke-width="3"><animate attributeName="r" values="${r * .8};${r * 1.15};${r * .8}" dur="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;.3;1" dur="1.2s" repeatCount="indefinite"/></circle><text x="${x}" y="${Math.max(16, cy - r - 4)}" text-anchor="middle" font-size="13" font-weight="900" fill="#e8505b" stroke="#fff" stroke-width="3" paint-order="stroke">NEW!</text></g>`; }).join('');
     const graf = paintURL ? `<image href="${paintURL}" x="0" y="0" width="360" height="400" preserveAspectRatio="none"/>` : '';
     // 畫面比原本高 15%：背景放大 1.15 倍填滿，道具／塗鴉沿用原本 360×400 座標，再用同樣的比例疊上去
-    return `<image href="gym/room-${gymPeriodNow}.webp" x="0" y="0" width="360" height="460" preserveAspectRatio="xMidYMid slice"/><g transform="translate(${GYM_OX} 0) scale(${GYM_Z})">` + graf + `<g class="${paintOn ? 'dim' : ''}">${items}</g>` + hl + '</g>';
+    return `<image href="gym/room-${gymPeriodNow}.webp${gymPeriodNow === 'noon' ? '?v=2' : ''}" x="0" y="0" width="360" height="460" preserveAspectRatio="xMidYMid slice"/><g transform="translate(${GYM_OX} 0) scale(${GYM_Z})">` + graf + `<g class="${paintOn ? 'dim' : ''}">${items}</g>` + hl + '</g>';
   }
   setInterval(() => { if (gymPeriod() !== gymPeriodNow) renderGymBG(); }, 60 * 1000);
   function dormBG() {
@@ -3730,7 +3730,7 @@
   const monTier = f => f.split('-')[1];
   const monName = (m = S.monster) => m ? MON_NAMES[m.line][m.form] : '';
   // 修過的怪獸圖：加版本號，讓手機不要用舊的快取
-  const MON_IMG_REV = { 'sky-3-elite-idle': 3 };
+  const MON_IMG_REV = { 'sky-3-elite-idle': 3, 'wave-2-normal-idle': 2 };
   function monImg(line, form, pose) {
     if (form === '0-egg') pose = { idle: 'idle', wobble: 'wobble', crack: 'crack', hatch: 'hatch' }[pose] || 'idle';
     const f = `${line}-${form}-${pose}`;
@@ -6709,7 +6709,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.20-1';
+  const APP_VERSION = '2026.12.23-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
