@@ -4182,6 +4182,8 @@
     wx('前掛箱上深蹲', 3, '5 下', 120, '槓鈴或壺鈴 + 跳箱', '高腳杯深蹲坐椅子', '重量抱在胸前，坐到箱子上再站起來，背打直。'),
     wx('箱上前抱蹲', 3, '5 下', 120, '壺鈴／啞鈴 + 跳箱', '抱水壺坐椅子深蹲', '重量抱在胸前，屁股往後坐到箱子，膝蓋對齊腳尖。'),
     wx('酒杯深蹲', 3, '12 下', 90, '壺鈴或啞鈴', '抱水壺深蹲', '重量貼胸，手肘往下，蹲到大腿平行地面。'),
+    wx('倒退弓箭步', 3, '每邊 10 下', 90, '啞鈴', '徒手倒退弓箭步', '往後跨一大步，後膝往地板方向下沉，前腳踩穩推回站姿。'),
+    wx('全行程飛鳥', 3, '12 下', 60, '啞鈴 + 長凳', '水瓶飛鳥', '手肘微彎，雙手打開到胸口高度再抱回來，全程慢慢控制。'),
     wx('啞鈴深蹲', 3, '10–12 下', 90, '啞鈴', '徒手深蹲', '啞鈴拿在身體兩側，背打直往下蹲。'),
     wx('弓箭步', 3, '每邊 8 下', 90, '啞鈴', '徒手弓箭步', '前腳踩穩，後膝往地板方向下沉，上身挺直。'),
     wx('Cable 弓箭步', 3, '每邊 8 下', 90, '滑輪機 + 啞鈴', '彈力帶弓箭步', '拉住滑輪保持平衡，身體直上直下。'),
@@ -4228,7 +4230,7 @@
   const WK_CATS = [['chest', '🏋️ 胸'], ['back', '🦅 背'], ['shoulder', '🏔️ 肩'], ['arm', '💪 手臂'], ['leg', '🦵 腿・臀'], ['core', '🧱 核心'], ['balance', '🧘 平衡'], ['mobility', '🤸 伸展・熱身'], ['other', '📦 其他']];
   const WK_CAT_OF = { '槓鈴臥推': 'chest', '上斜啞鈴臥推': 'chest', '啞鈴臥推': 'chest', '坐姿划船': 'back', '滑輪下拉': 'back', '引體向上': 'back', '槓鈴划船': 'back', '單槓懸吊': 'back',
     '啞鈴肩推': 'shoulder', '啞鈴二頭彎舉': 'arm', '繩索三頭下壓': 'arm', '過頭三頭伸展': 'arm', '錘式彎舉': 'arm', '槓鈴深蹲': 'leg', '羅馬尼亞硬舉': 'leg', '腿推機': 'leg', '腿後勾': 'leg',
-    '站姿提踵': 'leg', '傳統硬舉': 'leg', '分腿蹲': 'leg', '臀推': 'leg', '靠牆深蹲': 'leg', '死蟲式': 'core', '棒式': 'core', '側棒式': 'core', '空心支撐': 'core', '閉眼單腳站立': 'balance', '單腳站立': 'balance' };
+    '站姿提踵': 'leg', '傳統硬舉': 'leg', '分腿蹲': 'leg', '臀推': 'leg', '靠牆深蹲': 'leg', '倒退弓箭步': 'leg', '全行程飛鳥': 'chest', '死蟲式': 'core', '棒式': 'core', '側棒式': 'core', '空心支撐': 'core', '閉眼單腳站立': 'balance', '單腳站立': 'balance' };
   const WK_CAT_RULES = [['mobility', /伸展|下犬|毛毛蟲|熊爬|貓牛|開髖|暖身|熱身/], ['balance', /站立|平衡|單腳站/], ['core', /棒式|捲腹|仰臥起|腹|核心|死蟲|鳥狗|俄羅斯轉體|抬腿|登山|攪拌|負重行走|農夫走/], ['leg', /蹲|腿|臀|硬舉|提踵|弓步|箭步|橋/],
     ['chest', /臥推|胸|伏地挺身|飛鳥|夾胸|撐體/], ['back', /划船|下拉|引體|背|聳肩|懸吊|超人/], ['shoulder', /肩|側平舉|前平舉|推舉|面拉|槓鈴推|過頭推/], ['arm', /彎舉|三頭|二頭|臂|手腕|錘式/]];
   function wkCatOf(name) {
@@ -4347,6 +4349,44 @@
     </div>`;
   }
   // 動作範本：想一次帶入一整組動作時用（不分星期、不分部位）
+  // ---- 📋 貼上文字登記（只寫進這支手機，跟平常按「完成」登記一樣） ----
+  let wkPaste = null, wkPasteMsg = '', wkPasteTxt = '';
+  const WK_ALIAS = { '酒杯蹲': '酒杯深蹲', '高腳杯深蹲': '酒杯深蹲' };
+  function wkPasteLine(line) {
+    const t = String(line).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').trim(); if (!t) return null;
+    const i = t.search(/[：:]/), left = (i >= 0 ? t.slice(0, i) : t).trim(), right = i >= 0 ? t.slice(i + 1).trim() : '';
+    let name = left, r = '', unit = '', m;
+    if ((m = left.match(/^(.*?)\s*(\d+)\s*(?:s|秒)$/i))) { name = m[1]; r = m[2]; unit = 'sec'; }
+    else if ((m = left.match(/^(.*?)\s*[*×xX]\s*(\d+)$/))) { name = m[1]; r = m[2]; }
+    else if ((m = left.match(/^(.*?\D)\s*(\d+)(?:\s*[-~～]\s*\d+)?\s*(?:下|次)?$/))) { name = m[1]; r = m[2]; }
+    name = name.replace(/[\s/*×]+$/, '').trim(); name = WK_ALIAS[name] || name;
+    if (!name || name.length > 30) return null;
+    if (!unit && wkMoveUnit(name) === 'sec') unit = 'sec';
+    const ws = right && !/^(自身重量|徒手|空手|bw)$/i.test(right) ? right.split(/[\/、,，]/).map(x => x.trim()).filter(Boolean) : [''];
+    const sets = (unit === 'sec' ? [''] : ws).map(w => ({ w: w.replace(/\s*kg$/i, ''), r: r || (w ? '' : '✓'), done: true }));
+    return Object.assign({ name, sets }, unit ? { unit } : {});
+  }
+  function wkPasteParse(text) {
+    let date = (S.wkDraft && S.wkDraft.date) || today(); const out = [];
+    String(text).split(/\r?\n/).forEach(raw => {
+      const line = raw.trim(); let m;
+      if ((m = line.match(/^(\d{4})[.\/-](\d{1,2})[.\/-](\d{1,2})/))) { date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; if (date > today()) date = today(); return; }
+      const x = wkPasteLine(line); if (!x) return;
+      let g = out.find(o => o.date === date); if (!g) out.push(g = { date, ex: [] });
+      const j = g.ex.findIndex(e => e.name === x.name); if (j >= 0) g.ex[j] = x; else g.ex.push(x);
+    });
+    return out;
+  }
+  function wkPasteHTML() {
+    const known = n => !!wkFind(n);
+    const pv = wkPaste ? (wkPaste.length ? wkPaste.map(o => `<div class="wk-h-ex" style="display:block"><b>${md(o.date)}（${o.ex.length} 個動作）</b>${((S.workouts || {})[o.date] || {}).X ? '<small class="muted">（這天已有紀錄：同名動作會換成新的，其他的保留）</small>' : ''}<br>${o.ex.map(x => `${esc(x.name)}${known(x.name) ? '' : ' 🆕'}：${x.sets.map(st => (x.unit === 'sec' ? `${st.r || '—'} 秒` : `${st.w ? esc(st.w) + (/^[\d.]+$/.test(st.w) ? 'kg' : '') + '×' : ''}${st.r || '—'}`)).join('、')}`).join('<br>')}</div>`).join('') +
+      `<button type="button" class="btn" style="margin-top:10px" onclick="App.wkPasteGo()">✅ 確定登記</button>` : '<p class="muted wk-p">看不懂這段文字，請照下面的格式一行一個動作。</p>') : '';
+    return `<details class="card wk-tpl"${wkPaste || wkPasteMsg ? ' open' : ''}><summary>📋 貼上文字登記（補登用）</summary>
+      <p class="muted wk-p">第一行寫日期，下面一行一個動作：<br>「酒杯深蹲 10：20kg/22.5kg」＝每組 10 下、兩組各 20、22.5kg；「毛毛蟲*2」＝2 下；「棒式 60秒」。沒看過的動作會自動加進動作庫（🆕）。只存在這支手機，跟按「完成」登記一樣會同步到試算表。</p>
+      <textarea id="wk-paste-txt" rows="6" style="width:100%;box-sizing:border-box;font:inherit;font-size:.85rem;border:1.5px solid var(--line);border-radius:12px;padding:8px" placeholder="2026/12/22&#10;全世界最好伸展 10&#10;酒杯深蹲 10：20kg/22.5kg">${esc(wkPasteTxt)}</textarea>
+      <button type="button" class="btn ghost" style="margin-top:8px" onclick="App.wkPastePreview()">🔍 先預覽</button>
+      ${pv}${wkPasteMsg ? `<p class="wk-p" style="font-weight:700">${esc(wkPasteMsg)}</p>` : ''}</details>`;
+  }
   function wkWeekHTML() {
     const cards = wkPlan().map(d => `<div class="wk-day" onclick="App.wkTpl('${d.key}')">
         <div class="info"><b>${esc(d.title)}</b><p>${d.exercises.map(x => esc(x.name)).join('、')}</p></div></div>`).join('');
@@ -4432,7 +4472,7 @@
     const mon = mondayOf(today()), byDate = {};
     all.forEach(x => { (byDate[x.date] = byDate[x.date] || []).push(x); });
     const dates = Object.keys(byDate).sort().reverse(), wk = dates.filter(d => d >= mon).length;
-    const fmtSet = (x, st) => (x.unit === 'sec' ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} 秒` : `${st.w !== '' && st.w != null ? esc(st.w) + (/^[\d.]+$/.test(String(st.w)) ? 'kg' : '') : '—kg'}×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
+    const fmtSet = (x, st) => st.r === '✓' && !st.w ? '✓ 有做' : (x.unit === 'sec' ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} 秒` : `${st.w !== '' && st.w != null ? esc(st.w) + (/^[\d.]+$/.test(String(st.w)) ? 'kg' : '') : '—kg'}×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
     const hist = dates.map(date => {
       const ss = byDate[date], exs = [].concat(...ss.map(x => x.s.ex || [])), n = exs.reduce((a, x) => a + (x.sets || []).filter(st => st.done).length, 0), min = ss.reduce((a, x) => a + (num(x.s.min) || 0), 0);
       const pend = Object.keys(S.wkSync || {}).some(k => k.startsWith(date + '|'));
@@ -4537,7 +4577,7 @@
       else { wkStale = D0.date !== today(); D0.seen = today(); persist(); }
     }
     if (!S.wkDraft) wkStartDraft('X', today());
-    $('wk-root').innerHTML = (wkEdit ? wkEditHTML() : '') + (S.wkDraft ? wkRecHTML() : '') + wkWeekHTML() + wkLogHTML();
+    $('wk-root').innerHTML = (wkEdit ? wkEditHTML() : '') + (S.wkDraft ? wkRecHTML() : '') + wkWeekHTML() + wkPasteHTML() + wkLogHTML();
   }
   function wkStopTimer() { clearInterval(wkTimer); wkTimer = null; wkTimerOn = false; wkTimerLeft = 0; }
   function wkTick() {
@@ -4808,6 +4848,29 @@
     wkQRest(sec) { if (!sec) { wkStopTimer(); wkqRender(); return; } wkTimerLeft += sec; wkTick(); },
     wkQSave() { wkqOn = false; wkqRender(); App.wkSave(); },
     wkGsCheck(m) { wkGsCheck(m); },
+    wkPastePreview() {
+      const el = $('wk-paste-txt'), txt = el ? el.value : ''; wkPasteMsg = '';
+      if (!txt.trim()) { toast('先把文字貼進來'); return; }
+      wkPasteTxt = txt; wkPaste = wkPasteParse(txt); const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y;
+      const t = $('wk-paste-txt'); if (t) t.value = wkPasteTxt;
+    },
+    wkPasteGo() {
+      if (!wkPaste || !wkPaste.length) return;
+      const keep = S.wkDraft, keepStale = wkStale; let nEx = 0, nNew = 0;
+      wkPaste.forEach(o => {
+        wkStartDraft('X', o.date); const D = S.wkDraft;
+        o.ex.forEach(x => {
+          if (!wkFind(x.name)) { S.wkMoves = S.wkMoves || []; if (!S.wkMoves.includes(x.name)) { S.wkMoves.push(x.name); nNew++; } if (x.unit) { S.wkMoveUnit = S.wkMoveUnit || {}; S.wkMoveUnit[x.name] = x.unit; } }
+          const item = Object.assign(wkClone(wkFind(x.name) || WK_CUSTOM(x.name, x.unit)), x.unit ? { unit: x.unit } : {}, { sets: wkClone(x.sets), done: true });
+          const j = D.ex.findIndex(e => e.name === x.name); if (j >= 0) D.ex[j] = item; else D.ex.push(item); nEx++;
+        });
+        D.ex = D.ex.filter(e => e.done);
+        App.wkSave(true, `📋 已登記 ${md(o.date)}`);
+      });
+      S.wkDraft = keep; wkStale = keepStale; if (!S.wkDraft) wkStartDraft('X', today());
+      wkPasteMsg = `✅ 已登記 ${wkPaste.map(o => md(o.date)).join('、')}，共 ${nEx} 個動作${nNew ? `（新動作 ${nNew} 個已加進動作庫）` : ''}`;
+      wkPaste = null; wkPasteTxt = ''; persist(); renderWk();
+    },
     wkStale(toToday) { wkStale = false; if (toToday) wkStartDraft('X', today()); renderWk(); },
     wkBestOpen(o) { wkBestOpen = !!o; },
     wkMin(v) {
@@ -6709,7 +6772,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.23-1';
+  const APP_VERSION = '2026.12.23-2';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
