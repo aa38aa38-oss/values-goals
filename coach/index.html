@@ -389,7 +389,13 @@
   .wk-stats small { font-size: .7rem; color: var(--muted); }
   .wk-h3 { font-size: .92rem; margin: 14px 0 6px; }
   .wk-best-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }
-  .wk-best-row { align-items: center; }
+  .wk-best-row { align-items: center; gap: 10px; width: 100%; min-height: 40px; border-width: 0 0 1px; background: none; font-family: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .wk-best-row > span:last-child { flex: none; }
+  .wk-best-det { background: var(--bg); border-radius: 12px; padding: 4px 12px; margin: 6px 0; font-size: .82rem; line-height: 1.6; }
+  .wk-best-det > div { padding: 6px 0; }
+  .wk-best-det > div + div { border-top: 1px dashed var(--line); }
+  .wk-best-det em { font-style: normal; font-weight: 700; color: #2f8f5b; font-size: .76rem; }
+  .wk-best-det small { color: var(--muted); }
   .wk-stale { background: #fff4d6; border: 1.5px solid #f0c96a; border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: .84rem; font-weight: 700; color: var(--ink); }
   .wk-stale .wk-row2 { margin-top: 8px; }
   .wk-best-box summary { cursor: pointer; list-style: none; }
@@ -4158,14 +4164,22 @@
   }
   // 重量算法：×1（一般）或 ×2（雙手各拿一個，例如兩個 10kg 啞鈴）；記的是「每手」的重量
   const wkM = x => (x && (x.mult || (S.wkMoveMult || {})[x.name])) === 2 ? 2 : 1;
+  // 個人最佳：先比重量（計時動作比秒數），同重量再比次數；hist 是每一次破紀錄（舊到新）
   function wkBests() {
     const b = {};
-    wkAllSessions().slice().reverse().forEach(({ date, s }) => (s.ex || []).forEach(x => (x.sets || []).forEach(st => {
-      const sec = x.unit === 'sec', w = num(sec ? st.r : st.w); if (st.done && w !== null && w > 0 && (!b[x.name] || w > b[x.name].w)) b[x.name] = { w, date, sec, mult: sec ? 1 : wkM(x) };
-    })));
+    wkAllSessions().slice().reverse().forEach(({ date, s }) => (s.ex || []).forEach(x => {
+      const sec = x.unit === 'sec'; let top = null;
+      (x.sets || []).forEach(st => {
+        const w = num(sec ? st.r : st.w), r = sec ? 0 : num(st.r) || 0;
+        if (st.done && w !== null && w > 0 && (!top || w > top.w || (w === top.w && r > top.r))) top = { w, r };
+      });
+      const cur = b[x.name]; if (!top || (cur && !(top.w > cur.w || (top.w === cur.w && top.r > cur.r)))) return;
+      const one = { w: top.w, r: top.r, date, sec, mult: sec ? 1 : wkM(x), x };
+      b[x.name] = Object.assign({}, one, { hist: (cur ? cur.hist : []).concat(one) });
+    }));
     return b;
   }
-  const wkBestTxt = b => b.sec ? `${b.w} 秒` : b.mult === 2 ? `${b.w} kg ×2` : `${b.w} kg`;
+  const wkBestTxt = b => b.sec ? `${b.w} 秒` : `${b.mult === 2 ? '每手 ' : ''}${b.w} kg${b.r ? ` × ${b.r} 下` : ''}`;
   // 計時動作（記秒數）：unit: 'sec'，每組的秒數存在 r
   const wt = (name, reps, rest, cue) => Object.assign(wx(name, 3, reps, rest, '瑜伽墊／空地', '空地', cue), { unit: 'sec' });
   const WK_TIMED = [
@@ -4312,7 +4326,7 @@
   // 勾完成時，空白的格子用灰字提示的數字
   let wkSw = null, wkSwTimer = null; // 碼錶：{ ei, si, t0 }
   const wkSwSec = () => wkSw ? Math.floor((Date.now() - wkSw.t0) / 1000) : 0;
-  let wkTapEl = null, wkBestList = [], wkBestAskName = '';
+  let wkTapEl = null, wkBestList = [], wkBestAskName = '', wkBestDetName = '';
   const D_next = ei => S.wkDraft && S.wkDraft.ex.slice(ei + 1).some(x => !x.done);
   function wkFillHint(x, si) { const s = x.sets[si]; ['w', 'r'].forEach(k => { if ((s[k] === '' || s[k] == null) && wkHint(x, si, k)) s[k] = wkHint(x, si, k); s['a' + k] = false; }); }
   const wkEstMin = ex => { const sec = ex.reduce((a, x) => a + x.sets.reduce((b, st) => b + (num(x.restSec) || 60) + (wkIsSec(x) ? (num(st.r) || 45) : 40), 0), 0); return Math.max(5, Math.round(sec / 60 / 5) * 5); };
@@ -4473,6 +4487,11 @@
     all.forEach(x => { (byDate[x.date] = byDate[x.date] || []).push(x); });
     const dates = Object.keys(byDate).sort().reverse(), wk = dates.filter(d => d >= mon).length;
     const fmtSet = (x, st) => st.r === '✓' && !st.w ? '✓ 有做' : (x.unit === 'sec' ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} 秒` : `${st.w !== '' && st.w != null ? esc(st.w) + (/^[\d.]+$/.test(String(st.w)) ? 'kg' : '') : '—kg'}×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
+    // 點開某個動作：每一次破紀錄的日期、重量×次數、進步多少，和當天每一組
+    const bestDet = b => `<div class="wk-best-det">${b.hist.map((h, k) => {
+      const p = b.hist[k - 1], up = !p ? '第一次紀錄' : h.sec !== p.sec || h.mult !== p.mult ? '' : h.w > p.w ? `+${Math.round((h.w - p.w) * 100) / 100} ${h.sec ? '秒' : 'kg'}` : `同重量 +${h.r - p.r} 下`;
+      return `<div><b>${k === b.hist.length - 1 ? '🏆 ' : ''}${md(h.date)}　${wkBestTxt(h)}</b>${up ? ` <em>${up}</em>` : ''}<br><small>當天每組：${h.x.sets.map(st => fmtSet(h.x, st)).join('、')}</small></div>`;
+    }).reverse().join('')}</div>`;
     const hist = dates.map(date => {
       const ss = byDate[date], exs = [].concat(...ss.map(x => x.s.ex || [])), n = exs.reduce((a, x) => a + (x.sets || []).filter(st => st.done).length, 0), min = ss.reduce((a, x) => a + (num(x.s.min) || 0), 0);
       const pend = Object.keys(S.wkSync || {}).some(k => k.startsWith(date + '|'));
@@ -4485,8 +4504,9 @@
     return `<div class="card"><h2>📈 進度與紀錄</h2>
       <div class="wk-stats"><div><b>${dates.length}</b><small>總訓練天數</small></div><div><b>${wk}</b><small>本週天數</small></div><div><b>${bl.length}</b><small>有最佳紀錄的動作</small></div></div>
       <details class="wk-best-box"${wkBestOpen || wkBestAskName ? ' open' : ''} ontoggle="App.wkBestOpen(this.open)"><summary class="wk-h3">🏆 個人最佳<small>${bl.length ? `（${bl.length} 個動作・點開看）` : ''}</small></summary>
-      <p class="muted wk-p" style="margin:0 0 4px">單組最重／計時最久</p>
-      ${bl.length ? bl.map(([n, b], i) => `<div class="wk-best-row"><span>${esc(n)}</span><span><b>${wkBestTxt(b)}</b> <small>${md(b.date)}</small></span></div>
+      <p class="muted wk-p" style="margin:0 0 4px">單組最重／計時最久，同重量比次數。點動作看每次破紀錄的細節</p>
+      ${bl.length ? bl.map(([n, b], i) => `<button type="button" class="wk-best-row" aria-expanded="${wkBestDetName === n}" onclick="App.wkBestDet(${i})"><span>${esc(n)}</span><span><b>${wkBestTxt(b)}</b> <small>${md(b.date)} ${wkBestDetName === n ? '▴' : '▾'}</small></span></button>
+        ${wkBestDetName === n ? bestDet(b) : ''}
         ${wkBestAskName === n ? `<div class="wk-del">要怎麼刪除「${esc(n)}」？
           <div class="wk-row2" style="flex-wrap:wrap"><button type="button" class="wk-mini" onclick="App.wkBestHide(${i})">只從最佳清單移除</button><button type="button" class="wk-mini danger" onclick="App.wkBestPurge(${i})">連歷史紀錄裡這個動作一起刪</button><button type="button" class="wk-mini" onclick="App.wkBestAsk(-1)">取消</button></div>
           <small class="muted">「只從清單移除」：歷史不動，之後再練這個動作會重新出現。「連歷史一起刪」：每次訓練裡這個動作的組數都刪掉（也會同步刪試算表）。</small></div>` : ''}`).join('') : '<p class="muted wk-p">有填重量的組才會算進最佳。</p>'}</details>
@@ -4699,6 +4719,7 @@
       }
       const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; wkqRender();
     },
+    wkBestDet(i) { const n = wkBestList[i] || ''; wkBestDetName = wkBestDetName === n ? '' : n; const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; },
     wkBestAsk(i) { wkBestAskName = i >= 0 ? wkBestList[i] || '' : ''; const y = $('scroller').scrollTop; renderWk(); $('scroller').scrollTop = y; },
     wkBestHide(i) {
       const n = wkBestList[i]; if (!n) return;
@@ -6772,7 +6793,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.23-2';
+  const APP_VERSION = '2026.12.24-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
