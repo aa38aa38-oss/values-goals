@@ -4372,24 +4372,29 @@
   const WK_ALIAS = { '酒杯蹲': '酒杯深蹲', '高腳杯深蹲': '酒杯深蹲' };
   function wkPasteLine(line) {
     const t = String(line).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').trim(); if (!t) return null;
-    const i = t.search(/[：:]/), left = (i >= 0 ? t.slice(0, i) : t).trim(), right = i >= 0 ? t.slice(i + 1).trim() : '';
-    let name = left, r = '', unit = '', m;
-    if ((m = left.match(/^(.*?)\s*(\d+)\s*(?:s|秒)$/i))) { name = m[1]; r = m[2]; unit = 'sec'; }
+    const i = t.search(/[：:]/); let left = (i >= 0 ? t.slice(0, i) : t).trim(), right = i >= 0 ? t.slice(i + 1).trim() : '';
+    let name = left, r = '', rs = null, unit = '', m;
+    // 「深蹲+肩推(5kg) 8、8、10」：括號裡的重量＝每組都用這個重量
+    if (!right && (m = left.match(/[(（]\s*(\d+(?:\.\d+)?)\s*kg\s*[)）]/i))) { right = m[1] + 'kg'; left = left.replace(m[0], ' ').trim(); name = left; }
+    left = left.replace(/[\s、,，.。]+$/, '');
+    // 「硬舉 10、10、8」：每組各做幾下
+    if ((m = left.match(/^(.*?\D)((?:\d+\s*[、,，.\s]\s*)+\d+)\s*(?:下|次)?$/))) { name = m[1]; rs = m[2].match(/\d+/g); }
+    else if ((m = left.match(/^(.*?)\s*(\d+)\s*(?:s|秒)$/i))) { name = m[1]; r = m[2]; unit = 'sec'; }
     else if ((m = left.match(/^(.*?)\s*(\d+)\s*(?:樓|層|層樓)$/))) { name = m[1]; r = m[2]; unit = 'floor'; }
     else if ((m = left.match(/^(.*?)\s*[*×xX]\s*(\d+)$/))) { name = m[1]; r = m[2]; }
     else if ((m = left.match(/^(.*?\D)\s*(\d+)(?:\s*[-~～]\s*\d+)?\s*(?:下|次)?$/))) { name = m[1]; r = m[2]; }
-    name = name.replace(/[\s/*×]+$/, '').trim(); name = WK_ALIAS[name] || name;
+    name = name.replace(/[\s/*×→、,，.。]+$/, '').trim(); name = WK_ALIAS[name] || name;
     if (!name || name.length > 30) return null;
     if (!unit) { const k = wkFind(name); unit = (k && k.unit) || wkMoveUnit(name); }
     const ws = right && !/^(自身重量|徒手|空手|bw)$/i.test(right) ? right.split(/[\/、,，]/).map(x => x.trim()).filter(Boolean) : [''];
-    const sets = (WK_UNIT[unit] ? [''] : ws).map(w => ({ w: w.replace(/\s*kg$/i, ''), r: r || (w ? '' : '✓'), done: true }));
+    const sets = rs ? rs.map((n, k) => ({ w: WK_UNIT[unit] ? '' : ws[Math.min(k, ws.length - 1)].replace(/\s*kg$/i, ''), r: n, done: true })) : (WK_UNIT[unit] ? [''] : ws).map(w => ({ w: w.replace(/\s*kg$/i, ''), r: r || (w ? '' : '✓'), done: true }));
     return Object.assign({ name, sets }, unit ? { unit } : {});
   }
   function wkPasteParse(text) {
     let date = (S.wkDraft && S.wkDraft.date) || today(); const out = [];
     String(text).split(/\r?\n/).forEach(raw => {
       const line = raw.trim(); let m;
-      if ((m = line.match(/^(\d{4})[.\/-](\d{1,2})[.\/-](\d{1,2})/))) { date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; if (date > today()) date = today(); return; }
+      if ((m = line.match(/^(\d{4}|\d{2})[.\/-](\d{1,2})[.\/-](\d{1,2})/))) { date = `${m[1].length === 2 ? '20' + m[1] : m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; if (date > today()) date = today(); return; }
       const x = wkPasteLine(line); if (!x) return;
       let g = out.find(o => o.date === date); if (!g) out.push(g = { date, ex: [] });
       const j = g.ex.findIndex(e => e.name === x.name); if (j >= 0) g.ex[j] = x; else g.ex.push(x);
@@ -4401,7 +4406,7 @@
     const pv = wkPaste ? (wkPaste.length ? wkPaste.map(o => `<div class="wk-h-ex" style="display:block"><b>${md(o.date)}（${o.ex.length} 個動作）</b>${((S.workouts || {})[o.date] || {}).X ? '<small class="muted">（這天已有紀錄：同名動作會換成新的，其他的保留）</small>' : ''}<br>${o.ex.map(x => `${esc(x.name)}${known(x.name) ? '' : ' 🆕'}：${x.sets.map(st => (wkUnit(x) ? `${st.r || '—'} ${wkUnit(x)}` : `${st.w ? esc(st.w) + (/^[\d.]+$/.test(st.w) ? 'kg' : '') + '×' : ''}${st.r || '—'}`)).join('、')}`).join('<br>')}</div>`).join('') +
       `<button type="button" class="btn" style="margin-top:10px" onclick="App.wkPasteGo()">✅ 確定登記</button>` : '<p class="muted wk-p">看不懂這段文字，請照下面的格式一行一個動作。</p>') : '';
     return `<details class="card wk-tpl"${wkPaste || wkPasteMsg ? ' open' : ''}><summary>📋 貼上文字登記（補登用）</summary>
-      <p class="muted wk-p">第一行寫日期，下面一行一個動作：<br>「酒杯深蹲 10：20kg/22.5kg」＝每組 10 下、兩組各 20、22.5kg；「毛毛蟲*2」＝2 下；「棒式 60秒」「走樓梯 20樓」。沒看過的動作會自動加進動作庫（🆕）。只存在這支手機，跟按「完成」登記一樣會同步到試算表。</p>
+      <p class="muted wk-p">第一行寫日期，下面一行一個動作：<br>「酒杯深蹲 10：20kg/22.5kg」＝每組 10 下、兩組各 20、22.5kg；「硬舉 10、10、8」＝三組各做幾下（有重量就寫「硬舉 10、10、8：40kg」）；「毛毛蟲*2」＝2 下；「棒式 60秒」「走樓梯 20樓」。沒看過的動作會自動加進動作庫（🆕）。只存在這支手機，跟按「完成」登記一樣會同步到試算表。</p>
       <textarea id="wk-paste-txt" rows="6" style="width:100%;box-sizing:border-box;font:inherit;font-size:.85rem;border:1.5px solid var(--line);border-radius:12px;padding:8px" placeholder="2026/12/22&#10;全世界最好伸展 10&#10;酒杯深蹲 10：20kg/22.5kg">${esc(wkPasteTxt)}</textarea>
       <button type="button" class="btn ghost" style="margin-top:8px" onclick="App.wkPastePreview()">🔍 先預覽</button>
       ${pv}${wkPasteMsg ? `<p class="wk-p" style="font-weight:700">${esc(wkPasteMsg)}</p>` : ''}</details>`;
@@ -4491,7 +4496,7 @@
     const mon = mondayOf(today()), byDate = {};
     all.forEach(x => { (byDate[x.date] = byDate[x.date] || []).push(x); });
     const dates = Object.keys(byDate).sort().reverse(), wk = dates.filter(d => d >= mon).length;
-    const fmtSet = (x, st) => st.r === '✓' && !st.w ? '✓ 有做' : (wkUnit(x) ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} ${wkUnit(x)}` : `${st.w !== '' && st.w != null ? esc(st.w) + (/^[\d.]+$/.test(String(st.w)) ? 'kg' : '') : '—kg'}×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
+    const fmtSet = (x, st) => st.r === '✓' && !st.w ? '✓ 有做' : (!wkUnit(x) && (st.w === '' || st.w == null) && st.r !== '' && st.r != null ? `${esc(st.r)} 下` : wkUnit(x) ? `${st.r !== '' && st.r != null ? esc(st.r) : '—'} ${wkUnit(x)}` : `${st.w !== '' && st.w != null ? esc(st.w) + (/^[\d.]+$/.test(String(st.w)) ? 'kg' : '') : '—kg'}×${st.r !== '' && st.r != null ? esc(st.r) : '—'}`) + (st.done ? '' : '（未完成）');
     // 點開某個動作：每一次破紀錄的日期、重量×次數、進步多少，和當天每一組
     const bestDet = b => `<div class="wk-best-det">${b.hist.map((h, k) => {
       const p = b.hist[k - 1], up = !p ? '第一次紀錄' : h.sec !== p.sec || h.mult !== p.mult ? '' : h.w > p.w ? `+${Math.round((h.w - p.w) * 100) / 100} ${h.sec || 'kg'}` : `同重量 +${h.r - p.r} 下`;
@@ -4888,7 +4893,9 @@
       if (!wkPaste || !wkPaste.length) return;
       const keep = S.wkDraft, keepStale = wkStale; let nEx = 0, nNew = 0;
       wkPaste.forEach(o => {
-        wkStartDraft('X', o.date); const D = S.wkDraft;
+        // 那天已經自己記過「重訓」分鐘的話，就只補動作、不再加一筆分鐘，免得重複算
+        const had = !((S.workouts || {})[o.date] || {}).X && (((S.exercises || {})[o.date] || []).some(x => /重訓|健身/.test(x.type || '')) || /重訓|健身/.test((S.records[o.date] || {}).exType || ''));
+        wkStartDraft('X', o.date); const D = S.wkDraft; if (had) { D.min = '0'; D.minTouched = true; }
         o.ex.forEach(x => {
           if (!wkFind(x.name)) { S.wkMoves = S.wkMoves || []; if (!S.wkMoves.includes(x.name)) { S.wkMoves.push(x.name); nNew++; } if (x.unit) { S.wkMoveUnit = S.wkMoveUnit || {}; S.wkMoveUnit[x.name] = x.unit; } }
           const item = Object.assign(wkClone(wkFind(x.name) || WK_CUSTOM(x.name, x.unit)), x.unit ? { unit: x.unit } : {}, { sets: wkClone(x.sets), done: true });
@@ -6803,7 +6810,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.25-1';
+  const APP_VERSION = '2026.12.25-2';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
