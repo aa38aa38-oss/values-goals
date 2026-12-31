@@ -158,8 +158,9 @@
   - 模型順序沿用健康26。
 - **Apps Script（`Sync.gs`，doPost actions）**：
   - `ping`。
-  - `syncFood`：用健康26 的 `saveFoodRecord`；同一格品名用「+」串接，熱量和蛋白質相加。
-  - `syncExpense`：寫到半年分頁，例如 26H2；兩列，上列名稱用「、」串接，下列金額相加。
+  - 分頁依項目日期的年份選：2026 → 健康26、26H1／26H2；2027 起 → 健康27、記帳27（`SYNC_VER` 4）。
+  - `syncFood`：2026 用健康26 的 `saveFoodRecord`（在使用者的 `程式碼.gs`，repo 沒有）；2027 起用 `Sync.gs` 自己的 `saveFood_`（欄位對照 `FOOD_COLS` 是從健康26 的實際資料推出來的）；同一格品名用「+」串接，熱量和蛋白質相加。
+  - `syncExpense`：寫到記帳分頁；兩列，上列名稱用「、」串接，下列金額相加。
   - `locate`：回傳某天那一列的連結。
   - `removeFood`、`removeExpense`：修改已登記的項目時，先扣掉舊值。
   - `save`、`list`、`ask`。

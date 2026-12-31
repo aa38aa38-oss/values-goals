@@ -982,7 +982,7 @@
       </div>
       <div id="food-list" style="margin-top:8px"></div>
       <div class="sync-box" id="food-sync-box">
-        <button class="btn" onclick="App.syncBoth('food')">☁️ 同步登記：飲食（健康26）＋記帳</button>
+        <button class="btn" onclick="App.syncBoth('food')">☁️ 同步登記：飲食＋記帳</button>
         <div class="sync-status" id="food-sync-status"></div>
         <div class="sync-status" id="both-sync-food"></div>
         <div class="sheet-links" id="sheet-links-food"></div>
@@ -1090,9 +1090,9 @@
     </div>
     <div class="card">
       <h2>📊 記帳試算表</h2>
-      <p class="muted" style="margin:0 0 8px">會寫到「記帳」試算表的半年分頁（例如 2026 下半年 → <b>26H2</b>），依日期找到那一天，名稱寫在上列、金額寫在下列；同一格已經有東西就用「、」接在後面、金額相加。</p>
+      <p class="muted" style="margin:0 0 8px">會寫到「記帳」試算表那一年的分頁（2027 年 → <b>記帳27</b>；2026 下半年 → <b>26H2</b>），依日期找到那一天，名稱寫在上列、金額寫在下列；同一格已經有東西就用「、」接在後面、金額相加。</p>
       <div class="sync-box">
-        <button class="btn" onclick="App.syncBoth('money')">☁️ 同步登記：記帳＋飲食（健康26）</button>
+        <button class="btn" onclick="App.syncBoth('money')">☁️ 同步登記：記帳＋飲食</button>
         <div class="sync-status" id="money-sync-status"></div>
         <div class="sync-status" id="both-sync-money"></div>
         <div class="sheet-links" id="sheet-links-money"></div>
@@ -1280,7 +1280,7 @@
 
     <div class="card">
       <h2>☁️ 試算表連線（健康26／記帳）</h2>
-      <p class="muted">填健康26 那個 Apps Script 的網址和暗號，就能一鍵把飲食登記到「健康26」、記帳登記到「26H2」等分頁。設定教學見 <a href="apps-script/README.md" target="_blank" rel="noopener">apps-script/README.md</a>。</p>
+      <p class="muted">填健康26 那個 Apps Script 的網址和暗號，就能一鍵把飲食登記到「健康27」、記帳登記到「記帳27」等分頁（依日期的年份自動選）。設定教學見 <a href="apps-script/README.md" target="_blank" rel="noopener">apps-script/README.md</a>。</p>
       <label class="f">Apps Script 網頁應用程式網址（…/exec）</label>
       <input type="text" id="cloud-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off">
       <label class="f">暗號（APP_TOKEN，和指令碼屬性填的一樣）</label>
@@ -3447,7 +3447,7 @@
     try {
       const d = await cloudCall('locate', { kind, date: today() });
       if (d.link) { S.sheetLast = S.sheetLast || {}; S.sheetLast[kind] = Object.assign({}, S.sheetLast[kind] || {}, { link: d.link, at: Date.now() }, S.sheetLast[kind] && S.sheetLast[kind].date === today() ? {} : { date: today(), name: '' }); delete sheetErr[kind]; persist(); }
-      else sheetErr[kind] = kind === 'food' ? '找不到「健康26」分頁' : `找不到「${expenseTab(today())}」分頁`;
+      else sheetErr[kind] = kind === 'food' ? `找不到「${foodTab(today())}」分頁` : `找不到「${expenseTab(today())}」分頁`;
     } catch (e) { sheetErr[kind] = e.message; }
     renderSheetLinks();
   }
@@ -3456,14 +3456,21 @@
     const L = S.sheetLast || {}, md = d => d ? d.slice(5).replace('-', '/') : '';
     const a = (k, icon, label) => L[k] && L[k].link
       ? `<a class="btn sheet-link" href="${esc(L[k].link)}" target="_blank" rel="noopener">${icon} 打開${label}看剛登記的<small>${md(L[k].date)}${L[k].name ? '・' + esc(L[k].name) : ''}</small></a>` : '';
-    const html = a('expense', '💰', '記帳（' + expenseTab(today()) + '）') + a('food', '🍱', '健康26');
+    const html = a('expense', '💰', expenseTab((L.expense || {}).date || today())) + a('food', '🍱', foodTab((L.food || {}).date || today()));
     const errs = Object.entries(sheetErr).filter(([k]) => !(L[k] && L[k].link));
     const why = m => /未知的 action/.test(m) ? '遊戲連到的 Apps Script 還是舊版。請到「部署 → 管理部署作業」，確認是「編輯」原本那個部署並選「新版本」；如果是按「新增部署作業」，網址會變，要把新的 /exec 網址貼到遊戲「設定 → 試算表連線」。' : '';
-    const hint = errs.length ? `<p class="sync-status err" style="margin:6px 0 0;font-size:.8rem">⚠️ 取得試算表連結失敗：${errs.map(([k, m]) => `${k === 'food' ? '健康26' : '記帳'}：${esc(m)}`).join('；')}<br>${why(errs.map(x => x[1]).join(' '))}</p>`
+    const hint = errs.length ? `<p class="sync-status err" style="margin:6px 0 0;font-size:.8rem">⚠️ 取得試算表連結失敗：${errs.map(([k, m]) => `${k === 'food' ? '飲食' : '記帳'}：${esc(m)}`).join('；')}<br>${why(errs.map(x => x[1]).join(' '))}</p>`
       : cloudOn() && !html ? '<p class="muted" style="margin:6px 0 0;font-size:.78rem">按一次「同步登記」就會出現直接打開試算表的按鈕（Apps Script 要更新成新版 Sync.gs）</p>' : '';
-    ['sheet-links-money', 'sheet-links-food'].forEach(id => { const el = $(id); if (el) el.innerHTML = html + hint; });
+    ['sheet-links-money', 'sheet-links-food'].forEach(id => { const el = $(id); if (el) el.innerHTML = html + hint + gsNote(); });
+    if (cloudOn() && (S.gsVer || 0) < SHEET_GS_NEED && S.gsCheckedAt4 !== today()) { S.gsCheckedAt4 = today(); wkGsCheck(false); }
   }
-  const expenseTab = d => { const p = d.split('-').map(Number); return (p[0] % 100) + 'H' + (p[1] <= 6 ? 1 : 2); };
+  // 2027 年的分頁要新版 Sync.gs（第 4 版）才會寫
+  const SHEET_GS_NEED = 4;
+  const gsNote = () => !cloudOn() || !S.gsVer || S.gsVer >= SHEET_GS_NEED ? '' : `<div class="wk-gs-note">⚠️ <b>要更新 Apps Script 的 Sync.gs</b>，2027 年的飲食和記帳才會寫到「健康27」「記帳27」。<br>
+      <small>試算表 → 擴充功能 → Apps Script → 把 Sync 換成 GitHub 上 coach/apps-script/Sync.gs 的新版 → 💾 → 部署 → 管理部署作業 → ✏️ 編輯 → 新版本 → 部署</small>
+      <button type="button" class="wk-mini" onclick="App.wkGsCheck(true)">我更新好了，檢查一下</button></div>`;
+  const foodTab = d => '健康' + d.slice(2, 4);
+  const expenseTab = d => { const p = d.split('-').map(Number); return p[0] >= 2027 ? '記帳' + (p[0] % 100) : (p[0] % 100) + 'H' + (p[1] <= 6 ? 1 : 2); };
 
   // ---------- cloud (Google Apps Script) ----------
   const cloudCfg = () => ({ url: (S.settings.cloudUrl || '').trim(), token: (S.settings.cloudToken || '').trim() });
@@ -4673,9 +4680,9 @@
     if (!cloudOn()) return;
     try { const d = await cloudCall('ping'); S.gsVer = d.v || 1; S.gsCheckedAt = today(); persist(); }
     catch (e) { if (manual) toast('☁️ 連不上 Apps Script：' + e.message); return; }
-    if (manual) toast(S.gsVer >= WK_GS_NEED ? '✅ Sync.gs 已經是新版了！' : '⚠️ 還是舊版：記得「編輯」原本的部署並選「新版本」');
+    if (manual) toast(S.gsVer >= SHEET_GS_NEED ? '✅ Sync.gs 已經是新版了！' : '⚠️ 還是舊版：記得「編輯」原本的部署並選「新版本」');
     if (S.gsVer >= WK_GS_NEED && Object.keys(S.wkSync || {}).length) wkCloud(false);
-    renderWk();
+    renderWk(); renderSheetLinks();
   }
   const wkScroll = id => setTimeout(() => { const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   const WK_API = {
@@ -5560,7 +5567,7 @@
         <li><b>🏋️ 健身房 →「找教練登記」</b>：一次填喝水、運動、體重、體脂、睡眠</li>
         <li><b>⌚ 手錶資料</b>：用 iPhone 捷徑把步數、活動消耗、體重帶進來</li>
         <li><b>💰 記帳</b>：記每筆花費，可以用計算機</li>
-        <li><b>☁️ 同步</b>：一鍵登記到你的 Google 試算表（健康26、26H2）</li>
+        <li><b>☁️ 同步</b>：一鍵登記到你的 Google 試算表（健康27、記帳27，依年份自動選）</li>
       </ul>
       <h3>📊 每日紀律分（決定進化型態）</h3>
       <p>記錄飲食 20、運動 20、減脂數據 15；運動達標 10、喝水達標 10、熱量在目標內 10、蛋白質達標 10、沒吃零食 5；熱量超標 20% 扣 10。</p>
@@ -6347,9 +6354,9 @@
       const dates = Object.keys(S.records);
       setCloudStatus(`上傳 ${dates.length} 天的紀錄中…`);
       await cloudPush(dates);
-      setCloudStatus('登記飲食到「健康26」中…');
+      setCloudStatus('登記飲食到試算表中…');
       await syncSheets('food');
-      setCloudStatus('登記記帳到「26H2」中…');
+      setCloudStatus('登記記帳到試算表中…');
       await syncSheets('expense');
       const f = $('food-sync-status'), m = $('money-sync-status');
       const bad = f.classList.contains('err') || m.classList.contains('err');
@@ -6412,7 +6419,7 @@
       showDraft({ foodName: x.name, calories: x.kcal, protein: x.protein, fat: x.fat ?? 0, carbs: x.carbs ?? 0, isSnack: !!x.snack, details: x.details || '' }, []);
       $('fd-time').value = x.time || ''; $('fd-slot').value = x.slot || 'auto';
       $('fd-confirm').textContent = '✅ 儲存修改';
-      setFoodStatus(`✏️ 修改「${x.name}」${x.synced ? '\n已登記在健康26：存檔後按「同步登記」，會把試算表上的舊資料換成新的' : ''}`);
+      setFoodStatus(`✏️ 修改「${x.name}」${x.synced ? '\n已登記在試算表：存檔後按「同步登記」，會把試算表上的舊資料換成新的' : ''}`);
       renderH26Box(curDate);
       setTimeout(() => $('food-draft').scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
     },
@@ -6530,7 +6537,7 @@
     foodDel(id) {
       const arr = S.foods[curDate] || [];
       const i = arr.findIndex(x => x.id === id); if (i < 0) return;
-      if (!confirm(`刪除「${arr[i].name}」？${arr[i].synced ? '\n（健康26 上已登記的不會自動刪除，要到試算表手動改）' : ''}`)) return;
+      if (!confirm(`刪除「${arr[i].name}」？${arr[i].synced ? '\n（試算表上已登記的不會自動刪除，要到試算表手動改）' : ''}`)) return;
       arr.splice(i, 1); if (!arr.length) delete S.foods[curDate];
       persist(); refreshStats(); renderH26Box(curDate); updateHints();
     },
@@ -6810,7 +6817,7 @@
   window.S_setShortcutName = v => { S.settings.shortcutName = v.trim(); persist(); toast('捷徑名稱已儲存'); };
 
   // ---------- auto update: 主畫面 App 可能一直用舊版快取，打開時檢查網站上的版本 ----------
-  const APP_VERSION = '2026.12.25-2';
+  const APP_VERSION = '2026.12.31-1';
   async function checkUpdate() {
     try {
       const res = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });

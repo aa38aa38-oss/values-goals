@@ -11,7 +11,7 @@
  */
 
 // 版本號：遊戲會檢查這個數字，太舊就提醒要更新 Sync.gs
-const SYNC_VER = 3;
+const SYNC_VER = 4; // 4：依年份寫到「健康27／記帳27」等分頁
 
 function doPost(e) {
   let body = {};
@@ -51,14 +51,13 @@ function sheetLink_(sheet, a1) {
   const url = SpreadsheetApp.getActiveSpreadsheet().getUrl().replace(/\/edit.*$/, '');
   return url + '/edit#gid=' + sheet.getSheetId() + (a1 ? '&range=' + a1 : '');
 }
-function foodSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  return ss.getSheetByName('健康26') || ss.getSheets()[0];
-}
+// 飲食分頁看「那一筆的日期」是哪一年：2026-12-31 → 健康26、2027-01-01 → 健康27（之後每年新增「健康28」…就會自動接上）
+function foodSheetName_(dateStr) { return '健康' + String(Number(String(dateStr).slice(0, 4)) % 100); }
+function foodSheet_(dateStr) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(foodSheetName_(dateStr)); }
 // 找某天在哪一列，回傳那一列的連結（找不到就連到分頁本身）
 function locate_(kind, dateStr) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = kind === 'food' ? foodSheet_() : ss.getSheetByName(expenseSheetName_(dateStr));
+  const sheet = kind === 'food' ? foodSheet_(dateStr) : ss.getSheetByName(expenseSheetName_(dateStr));
   if (!sheet) return '';
   try {
     const found = findTargetRow(sheet, dateStr);
@@ -76,8 +75,8 @@ function removeEntries_(kind, items) {
     const sep = kind === 'food' ? '+' : '、', rows = kind === 'food' ? 3 : 2;
     items.forEach(it => {
       try {
-        const sheet = kind === 'food' ? foodSheet_() : ss.getSheetByName(expenseSheetName_(it.date));
-        if (!sheet) throw new Error('找不到分頁');
+        const sheet = kind === 'food' ? foodSheet_(it.date) : ss.getSheetByName(expenseSheetName_(it.date));
+        if (!sheet) throw new Error('找不到分頁「' + (kind === 'food' ? foodSheetName_(it.date) : expenseSheetName_(it.date)) + '」');
         const found = findTargetRow(sheet, it.date);
         if (found.targetRow === -1) throw new Error('找不到日期 ' + found.formattedTarget);
         const row = found.targetRow;
@@ -109,7 +108,36 @@ function removeEntries_(kind, items) {
   } finally { lock.releaseLock(); }
 }
 
-// ---------- 1. 飲食 → 「健康26」：直接用健康26 原本的 saveFoodRecord（同一套欄位規則） ----------
+// ---------- 1. 飲食 → 「健康26／健康27…」 ----------
+// 2026 年：用健康26 原本的 saveFoodRecord。2027 年起：saveFood_ 直接寫到那一年的分頁，欄位位置和健康26 一樣。
+// 每個餐別依序找空格，都滿了就用「+」接在最後一格、熱量和蛋白質相加
+const FOOD_COLS = { breakfast: [5], brunch: [6], lunch: [9], afternoon: [10, 11], snack_afternoon: [12], dinner: [15, 16], snack_evening: [18, 22] };
+function foodSlot_(it) {
+  if (FOOD_COLS[it.slot]) return it.slot;
+  const t = String(it.time || '12:00').split(':').map(Number), h = (t[0] || 0) + (t[1] || 0) / 60;
+  if (it.snack) return h < 17.5 ? 'snack_afternoon' : 'snack_evening';
+  return h >= 5 && h < 9.5 ? 'breakfast' : h >= 9.5 && h < 11.5 ? 'brunch' : h >= 11.5 && h < 13.5 ? 'lunch' : h >= 13.5 && h < 17.5 ? 'afternoon' : 'dinner';
+}
+function saveFood_(it) {
+  const name = foodSheetName_(it.date), sheet = foodSheet_(it.date);
+  if (!sheet) throw new Error('找不到分頁「' + name + '」');
+  const found = findTargetRow(sheet, it.date);
+  if (!(found.targetRow > 0)) throw new Error('「' + name + '」A 欄找不到日期 ' + found.formattedTarget + '，請先把日期拉好');
+  const row = found.targetRow, cols = FOOD_COLS[foodSlot_(it)];
+  const read = c => sheet.getRange(row, c, 3, 1).getValues().map(r => r[0]);
+  let col = cols[cols.length - 1], old = null;
+  for (const c of cols) { const v = read(c); if (v.every(x => String(x).trim() === '')) { col = c; old = ['', 0, 0]; break; } }
+  if (!old) old = read(col);
+  const label = String(it.name || '').trim(), oldName = String(old[0] || '').trim();
+  sheet.getRange(row, col, 3, 1).setValues([
+    [oldName ? oldName + '+' + label : label],
+    [(Number(old[1]) || 0) + (Number(it.kcal) || 0)],
+    [Math.round(((Number(old[2]) || 0) + (Number(it.protein) || 0)) * 100) / 100],
+  ]);
+  const L = columnToLetter(col);
+  return { savedRange: name + '!' + L + row + ':' + L + (row + 2) };
+}
+
 function syncFood_(items) {
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
@@ -118,7 +146,7 @@ function syncFood_(items) {
       if (!it || !it.id) return;
       if (done.indexOf(it.id) >= 0) { results.push({ id: it.id, ok: true, dup: true, link: locate_('food', it.date) }); return; }
       try {
-        const r = saveFoodRecord({
+        const r = Number(String(it.date).slice(0, 4)) >= 2027 ? saveFood_(it) : saveFoodRecord({
           dateStr: it.date, timeStr: it.time || '12:00', slotMode: it.slot || 'auto',
           isSnack: !!it.snack, foodName: it.name, calories: it.kcal, protein: it.protein,
         });
@@ -127,7 +155,7 @@ function syncFood_(items) {
         try {
           const sr = String(r && r.savedRange || '');
           if (sr.indexOf('!') > 0) { const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sr.split('!')[0].replace(/'/g, '')); if (sh) link = sheetLink_(sh, sr.split('!')[1]); }
-          else if (sr) link = sheetLink_(foodSheet_(), sr);
+          else if (sr) link = sheetLink_(foodSheet_(it.date), sr);
         } catch (e) {}
         results.push({ id: it.id, ok: true, where: r.savedRange, link: link || locate_('food', it.date) });
       } catch (e) { results.push({ id: it.id, ok: false, error: String(e.message || e) }); }
@@ -137,11 +165,12 @@ function syncFood_(items) {
   } finally { lock.releaseLock(); }
 }
 
-// ---------- 2. 記帳 → 「26H2」等分頁：每天兩列（上：項目名稱、下：金額），依第 1 列標題找欄位 ----------
+// ---------- 2. 記帳 → 「記帳27」（2027 年起一年一頁）或「26H2」（2026 年以前半年一頁）：每天兩列（上：項目名稱、下：金額），依第 1 列標題找欄位 ----------
 const EXPENSE_DEFAULT_COL = { '早交通': 3, '早餐': 4, '午餐': 5, '晚交通': 6, '晚餐': 7, '運動': 8, '買菜': 9, '電話費': 10, '交際娛樂': 11, '媽媽費': 12, '其他': 13 };
 
 function expenseSheetName_(dateStr) {
   const p = dateStr.split('-').map(Number);
+  if (p[0] >= 2027) return '記帳' + String(p[0] % 100); // 2027-01-01 → 記帳27
   return String(p[0] % 100) + 'H' + (p[1] <= 6 ? 1 : 2); // 2026-11-18 → 26H2
 }
 
@@ -284,7 +313,7 @@ function gameAsk_(body) {
 
 function syncJson_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
 
-/** 在編輯器選這個函式按「執行」，會在今天的 26H2 早餐欄試寫一筆 1 元（測試完記得手動刪掉）。 */
+/** 在編輯器選這個函式按「執行」，會在今天的記帳分頁（26H2／記帳27）早餐欄試寫一筆 1 元（測試完記得手動刪掉）。 */
 function testExpense() {
   const tz = Session.getScriptTimeZone();
   Logger.log(JSON.stringify(syncExpense_([{ id: 'test-' + Date.now(), date: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), cat: '早餐', name: '測試', amount: 1 }])));
